@@ -17,6 +17,7 @@ Key Architectural Guarantees:
 
 import os
 import sys
+import re
 import json
 import time
 import uuid
@@ -462,8 +463,29 @@ class AUModelRouter:
                     pass
 
     def query(self, messages: List[Dict[str, str]], model: Optional[str] = None, keep_alive: str = "5m", timeout: int = 40) -> str:
-        """Sends chat request to local model with explicit keep_alive memory configuration."""
+        """Sends chat request to local model or OpenRouter cloud API with automatic offline fallback."""
         target_model = model or self.DEFAULT_CHAT_MODEL
+
+        # Check if routing to OpenRouter cloud model
+        is_cloud_target = (
+            target_model.startswith("openrouter/")
+            or "/" in target_model
+            or any(target_model.startswith(p) for p in ["claude", "deepseek", "gpt", "gemini", "llama-3.3"])
+        )
+
+        if is_cloud_target:
+            try:
+                import au_multimodel
+                mm = au_multimodel.AUMultiModelEngine()
+                if mm.has_valid_api_key():
+                    return mm.query_openrouter(messages, model=target_model)
+                else:
+                    print(f"[AUModelRouter] No OpenRouter API key found for {target_model}. Falling back to local Ollama.")
+                    target_model = self.DEFAULT_CHAT_MODEL
+            except Exception as e:
+                print(f"[AUModelRouter] Cloud query error ({e}), falling back to local Ollama.")
+                target_model = self.DEFAULT_CHAT_MODEL
+
         payload = json.dumps({
             "model": target_model,
             "messages": messages,
@@ -582,6 +604,23 @@ class ChatHandler(BaseLayerHandler):
             except Exception:
                 pass
 
+        # Step 4: NotebookLM-style Project Grounding
+        project_context = ""
+        project_id = task.payload.get("project_id")
+        if not project_id:
+            m_proj = re.search(r'in\s+project\s+[\'"]?([a-zA-Z0-9_\-\s]+)[\'"]?', prompt, re.IGNORECASE)
+            if m_proj:
+                project_id = m_proj.group(1).strip()
+        if project_id:
+            try:
+                from au_projects import AUProjectHub
+                hub = AUProjectHub()
+                proj_ctx = hub.get_project_context(project_id, query=prompt, top_k=4)
+                if proj_ctx:
+                    project_context = f"\n{proj_ctx}\n"
+            except Exception:
+                pass
+
         actions_list = (
             "Available actions:\n"
             "- [ACTION: open_app(\"App Name\")]\n"
@@ -596,6 +635,15 @@ class ChatHandler(BaseLayerHandler):
             "- [ACTION: create_note(\"Title\", \"Content\")]\n"
             "- [ACTION: browse_url(\"https://...\")]\n"
             "- [ACTION: execute_bash(\"command\")]\n"
+            "- [ACTION: computer_click(x, y)]\n"
+            "- [ACTION: computer_type(\"text\")]\n"
+            "- [ACTION: project_query(\"project_id\", \"query\")]\n"
+            "- [ACTION: tutor_study_guide(\"topic\")]\n"
+            "- [ACTION: tutor_quiz(\"topic\")]\n"
+            "- [ACTION: tutor_flashcards(\"topic\")]\n"
+            "- [ACTION: tutor_feynman(\"concept\")]\n"
+            "- [ACTION: generate_concept_card(\"concept\")]\n"
+            "- [ACTION: generate_audio_lesson(\"topic\")]\n"
         )
 
         system_prompt = (
@@ -605,6 +653,7 @@ class ChatHandler(BaseLayerHandler):
             f"{context_injection}"
             f"{learning_injection}"
             f"{screen_context}"
+            f"{project_context}"
             f"{actions_list}"
             + memory_context
         )
@@ -617,10 +666,11 @@ class ChatHandler(BaseLayerHandler):
 
         executed_actions = []
         final_text = ""
+        target_model = task.payload.get("model") or AUModelRouter.DEFAULT_CHAT_MODEL
 
         # Multi-turn Action/Observation loop (up to 3 steps)
         for step in range(3):
-            raw_res = self.router.query(messages, model=AUModelRouter.DEFAULT_CHAT_MODEL, keep_alive="5m")
+            raw_res = self.router.query(messages, model=target_model, keep_alive="5m")
 
             if au_tools:
                 clean_text, executed, _ = au_tools.parse_and_execute_all(raw_res)

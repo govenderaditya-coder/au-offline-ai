@@ -539,6 +539,79 @@ class ReadScreenArgs(BaseModel):
 class CreatePlanArgs(BaseModel):
     goal: str = Field(..., min_length=3, description="Goal or objective to plan and decompose")
 
+# v6.0 Superpower Tools: Computer Automation, NotebookLM Projects, Multimodal Media & Exam Tutor
+
+class ComputerClickArgs(BaseModel):
+    x: int = Field(..., description="X coordinate on screen")
+    y: int = Field(..., description="Y coordinate on screen")
+    clicks: int = Field(1, ge=1, le=3, description="Number of clicks: 1 (single), 2 (double), 3 (triple)")
+    button: str = Field("left", description="'left' or 'right'")
+
+class ComputerMoveArgs(BaseModel):
+    x: int = Field(..., description="Target X coordinate")
+    y: int = Field(..., description="Target Y coordinate")
+
+class ComputerTypeArgs(BaseModel):
+    text: str = Field(..., min_length=1, description="Text to type at current cursor position")
+
+class ComputerPressKeyArgs(BaseModel):
+    key: str = Field(..., min_length=1, description="Key name: return, space, tab, escape, left, right, up, down, etc.")
+    modifiers: List[str] = Field(default_factory=list, description="Modifiers: cmd, shift, alt, ctrl")
+
+class ComputerNotifyArgs(BaseModel):
+    title: str = Field(..., description="Notification title")
+    message: str = Field(..., description="Notification body")
+    subtitle: str = Field("", description="Optional notification subtitle")
+
+class ProjectCreateArgs(BaseModel):
+    name: str = Field(..., min_length=1, description="Project workspace name")
+    description: str = Field("", description="Project description or exam syllabus scope")
+
+class ProjectAddSourceArgs(BaseModel):
+    project_id: str = Field(..., description="Target project ID or exact name")
+    source_type: str = Field("file", description="Source type: 'file', 'url', 'text'")
+    source_path_or_url: str = Field("", description="File path or web URL")
+    title: str = Field("", description="Optional title or note label")
+    content: str = Field("", description="Raw text content if source_type is 'text'")
+
+class ProjectListSourcesArgs(BaseModel):
+    project_id: str = Field(..., description="Target project ID or exact name")
+
+class ProjectQueryArgs(BaseModel):
+    project_id: str = Field(..., description="Target project ID or exact name")
+    query: str = Field(..., min_length=2, description="Search query across all unlimited project sources")
+    top_k: int = Field(5, ge=1, le=20, description="Number of relevant chunks to retrieve")
+
+class TutorStudyGuideArgs(BaseModel):
+    topic: str = Field(..., min_length=2, description="Topic, subject, or chapter to generate a comprehensive study guide for")
+    subject: str = Field("General", description="Academic subject area (e.g. Physics, History, CS)")
+    depth: str = Field("comprehensive", description="Depth level: 'quick_review', 'comprehensive', 'exam_cram'")
+
+class TutorQuizArgs(BaseModel):
+    topic: str = Field(..., min_length=2, description="Topic or subject for practice exam / quiz")
+    num_questions: int = Field(5, ge=1, le=25, description="Number of questions (default 5)")
+    difficulty: str = Field("medium", description="Difficulty: 'easy', 'medium', 'hard'")
+
+class TutorFlashcardsArgs(BaseModel):
+    topic: str = Field(..., min_length=2, description="Topic or concept to generate flashcards for")
+    count: int = Field(10, ge=3, le=50, description="Number of flashcards to generate")
+
+class TutorFeynmanArgs(BaseModel):
+    concept: str = Field(..., min_length=2, description="Concept to explain via 3-tier Feynman Technique")
+
+class TutorGradeArgs(BaseModel):
+    question: str = Field(..., min_length=3, description="Exam question")
+    student_answer: str = Field(..., min_length=1, description="Student's answer to evaluate")
+    rubric: str = Field("", description="Optional grading rubric or expected key concepts")
+
+class GenerateConceptCardArgs(BaseModel):
+    concept_name: str = Field(..., min_length=2, description="Name of the concept to generate an animated HTML5 concept card for")
+    explanation: str = Field("", description="Optional detailed explanation to render into the card")
+
+class GenerateAudioLessonArgs(BaseModel):
+    topic: str = Field(..., min_length=2, description="Topic for the audio explainer lesson")
+    script: str = Field("", description="Optional custom lecture script")
+
 # --- Runners ---
 
 def run_get_clipboard() -> ToolResult:
@@ -868,6 +941,212 @@ def run_get_evening_recap() -> ToolResult:
     except Exception as e:
         return ToolResult(success=False, message=f"get_evening_recap error: {e}")
 
+# --- v6.0 Superpower Runners ---
+
+def run_computer_click(args: ComputerClickArgs) -> ToolResult:
+    """Clicks at screen coordinates using native macOS CoreGraphics."""
+    try:
+        from au_computer import AUComputerController
+        c = AUComputerController()
+        msg = c.click(args.x, args.y, button=args.button, double=(args.clicks > 1))
+        return ToolResult(success=True, message=f"Clicked at ({args.x}, {args.y}): {msg}", data={"x": args.x, "y": args.y})
+    except Exception as e:
+        return ToolResult(success=False, message=f"computer_click error: {e}")
+
+def run_computer_move(args: ComputerMoveArgs) -> ToolResult:
+    """Moves the mouse cursor to target screen coordinates."""
+    try:
+        from au_computer import AUComputerController
+        c = AUComputerController()
+        msg = c.move(args.x, args.y)
+        return ToolResult(success=True, message=f"Moved cursor to ({args.x}, {args.y}): {msg}", data={"x": args.x, "y": args.y})
+    except Exception as e:
+        return ToolResult(success=False, message=f"computer_move error: {e}")
+
+def run_computer_type(args: ComputerTypeArgs) -> ToolResult:
+    """Types text at current cursor location using CoreGraphics key events."""
+    try:
+        from au_computer import AUComputerController
+        c = AUComputerController()
+        msg = c.type_text(args.text)
+        return ToolResult(success=True, message=f"Typed {len(args.text)} characters: {msg}", data={"length": len(args.text)})
+    except Exception as e:
+        return ToolResult(success=False, message=f"computer_type error: {e}")
+
+def run_computer_press_key(args: ComputerPressKeyArgs) -> ToolResult:
+    """Presses a keyboard key with optional modifier keys."""
+    try:
+        from au_computer import AUComputerController
+        c = AUComputerController()
+        msg = c.key(args.key, modifiers=args.modifiers)
+        return ToolResult(success=True, message=f"Pressed key '{args.key}' with {args.modifiers}: {msg}", data={"key": args.key})
+    except Exception as e:
+        return ToolResult(success=False, message=f"computer_press_key error: {e}")
+
+def run_computer_get_cursor() -> ToolResult:
+    """Gets the current screen coordinates of the mouse cursor and screen resolution."""
+    try:
+        from au_computer import AUComputerController
+        c = AUComputerController()
+        pos = c.get_cursor_position()
+        size = c.get_screen_size()
+        data = {"cursor": pos, "screen": size}
+        return ToolResult(success=True, message=f"Cursor: ({pos[0]}, {pos[1]}), Screen size: {size[0]}x{size[1]}", data=data)
+    except Exception as e:
+        return ToolResult(success=False, message=f"computer_get_cursor error: {e}")
+
+def run_computer_send_notification(args: ComputerNotifyArgs) -> ToolResult:
+    """Sends a native macOS banner notification."""
+    try:
+        from au_computer import AUComputerController
+        c = AUComputerController()
+        msg = c.send_notification(args.title, args.message)
+        return ToolResult(success=True, message=f"Sent notification: {args.title} - {msg}", data={"title": args.title})
+    except Exception as e:
+        return ToolResult(success=False, message=f"computer_send_notification error: {e}")
+
+def run_project_create(args: ProjectCreateArgs) -> ToolResult:
+    """Creates a new NotebookLM-style project workspace with unlimited sources."""
+    try:
+        from au_projects import AUProjectHub
+        hub = AUProjectHub()
+        proj_id = hub.create_project(args.name, args.description)
+        proj = hub.get_project(proj_id) or {"id": proj_id, "name": args.name}
+        return ToolResult(success=True, message=f"Created Project '{proj.get('name', args.name)}' (ID: {proj_id})", data=proj)
+    except Exception as e:
+        return ToolResult(success=False, message=f"project_create error: {e}")
+
+def run_project_add_source(args: ProjectAddSourceArgs) -> ToolResult:
+    """Ingests a file, URL, or note into a project workspace."""
+    try:
+        from au_projects import AUProjectHub
+        hub = AUProjectHub()
+        proj_id = args.project_id
+        projects = hub.list_projects()
+        for p in projects:
+            if p["name"].lower() == args.project_id.lower() or p["id"] == args.project_id:
+                proj_id = p["id"]
+                break
+        res = hub.add_source(proj_id, args.source_type, source_path_or_url=args.source_path_or_url, title=args.title, content=args.content)
+        if "error" in res:
+            return ToolResult(success=False, message=res["error"])
+        return ToolResult(success=True, message=f"Added source '{res.get('title')}' ({res.get('chunks_count', 0)} chunks indexed)", data=res)
+    except Exception as e:
+        return ToolResult(success=False, message=f"project_add_source error: {e}")
+
+def run_project_list_sources(args: ProjectListSourcesArgs) -> ToolResult:
+    """Lists all sources and total word counts in a project."""
+    try:
+        from au_projects import AUProjectHub
+        hub = AUProjectHub()
+        proj_id = args.project_id
+        projects = hub.list_projects()
+        for p in projects:
+            if p["name"].lower() == args.project_id.lower() or p["id"] == args.project_id:
+                proj_id = p["id"]
+                break
+        sources = hub.list_sources(proj_id)
+        msg = f"Project '{proj_id}' Sources ({len(sources)} total):\n" + "\n".join([f"  • [{s['source_type']}] {s['title']} ({s['word_count']} words, {s['chunks_count']} chunks)" for s in sources])
+        return ToolResult(success=True, message=msg, data={"sources": sources})
+    except Exception as e:
+        return ToolResult(success=False, message=f"project_list_sources error: {e}")
+
+def run_project_query(args: ProjectQueryArgs) -> ToolResult:
+    """Searches across all sources in a project with FTS5 lexical retrieval."""
+    try:
+        from au_projects import AUProjectHub
+        hub = AUProjectHub()
+        proj_id = args.project_id
+        projects = hub.list_projects()
+        for p in projects:
+            if p["name"].lower() == args.project_id.lower() or p["id"] == args.project_id:
+                proj_id = p["id"]
+                break
+        chunks = hub.query_project(proj_id, args.query, top_k=args.top_k)
+        if not chunks:
+            return ToolResult(success=True, message="No relevant excerpts found in project sources.", data={"chunks": []})
+        lines = [f"Found {len(chunks)} relevant excerpt(s) in project sources:"]
+        for i, c in enumerate(chunks, 1):
+            lines.append(f"\n--- [{c['source_title']}] (Chunk #{c['chunk_index']}) ---\n{c['text']}")
+        return ToolResult(success=True, message="\n".join(lines), data={"chunks": chunks})
+    except Exception as e:
+        return ToolResult(success=False, message=f"project_query error: {e}")
+
+def run_tutor_study_guide(args: TutorStudyGuideArgs) -> ToolResult:
+    """Generates an exam study guide and saves it to ~/Documents/AU_Notes/Study_Guides/."""
+    try:
+        from au_tutor import AUTutorEngine
+        tutor = AUTutorEngine()
+        res = tutor.generate_study_guide(args.topic, subject=args.subject, depth=args.depth)
+        msg = f"Study Guide Created: {res['title']}\nSaved at: {res['file_path']}\n\n{res['markdown'][:800]}..."
+        return ToolResult(success=True, message=msg, data=res)
+    except Exception as e:
+        return ToolResult(success=False, message=f"tutor_study_guide error: {e}")
+
+def run_tutor_quiz(args: TutorQuizArgs) -> ToolResult:
+    """Generates a practice exam with questions, multiple-choice options, and full answer key."""
+    try:
+        from au_tutor import AUTutorEngine
+        tutor = AUTutorEngine()
+        res = tutor.generate_quiz(args.topic, num_questions=args.num_questions, difficulty=args.difficulty)
+        msg = f"Practice Exam Created: {res['title']}\nSaved at: {res['file_path']}\n\n{res['markdown'][:800]}..."
+        return ToolResult(success=True, message=msg, data=res)
+    except Exception as e:
+        return ToolResult(success=False, message=f"tutor_quiz error: {e}")
+
+def run_tutor_flashcards(args: TutorFlashcardsArgs) -> ToolResult:
+    """Generates Anki-compatible flashcards and TSV export."""
+    try:
+        from au_tutor import AUTutorEngine
+        tutor = AUTutorEngine()
+        res = tutor.generate_flashcards(args.topic, count=args.count)
+        msg = f"Generated {res['card_count']} Flashcards for '{res['topic']}'\nMarkdown: {res['markdown_path']}\nAnki TSV: {res['tsv_path']}"
+        return ToolResult(success=True, message=msg, data=res)
+    except Exception as e:
+        return ToolResult(success=False, message=f"tutor_flashcards error: {e}")
+
+def run_tutor_feynman(args: TutorFeynmanArgs) -> ToolResult:
+    """Explains a concept across 3 tiers (5yo, high school, expert) using the Feynman Technique."""
+    try:
+        from au_tutor import AUTutorEngine
+        tutor = AUTutorEngine()
+        res = tutor.feynman_explainer(args.concept)
+        return ToolResult(success=True, message=res["markdown"], data=res)
+    except Exception as e:
+        return ToolResult(success=False, message=f"tutor_feynman error: {e}")
+
+def run_tutor_grade_answer(args: TutorGradeArgs) -> ToolResult:
+    """Grades a student's answer out of 10 with constructive feedback."""
+    try:
+        from au_tutor import AUTutorEngine
+        tutor = AUTutorEngine()
+        res = tutor.grade_student_answer(args.question, args.student_answer, rubric=args.rubric)
+        return ToolResult(success=True, message=res["evaluation"], data=res)
+    except Exception as e:
+        return ToolResult(success=False, message=f"tutor_grade_answer error: {e}")
+
+def run_generate_concept_card(args: GenerateConceptCardArgs) -> ToolResult:
+    """Generates an animated dark-mode HTML5 concept card in ~/Documents/AU_Notes/Visuals/."""
+    try:
+        from au_concept_media import AUConceptMedia
+        media = AUConceptMedia()
+        res = media.generate_concept_card(args.concept_name, explanation=args.explanation)
+        msg = f"Concept Card generated: {res['title']}\nHTML File: {res['html_path']}"
+        return ToolResult(success=True, message=msg, data=res)
+    except Exception as e:
+        return ToolResult(success=False, message=f"generate_concept_card error: {e}")
+
+def run_generate_audio_lesson(args: GenerateAudioLessonArgs) -> ToolResult:
+    """Generates an audio explainer lecture (.m4a) in ~/Documents/AU_Notes/Audio/."""
+    try:
+        from au_concept_media import AUConceptMedia
+        media = AUConceptMedia()
+        res = media.generate_audio_lecture(args.topic, script=args.script)
+        msg = f"Audio Lecture generated: {res['title']}\nAudio File: {res['audio_path']}\nDuration: {res.get('duration_sec', 0):.1f}s"
+        return ToolResult(success=True, message=msg, data=res)
+    except Exception as e:
+        return ToolResult(success=False, message=f"generate_audio_lesson error: {e}")
+
 # ==============================================================================
 # Model Context Protocol (MCP) Registry
 # ==============================================================================
@@ -918,6 +1197,27 @@ TOOL_REGISTRY = {
     "create_plan": (CreatePlanArgs, run_create_plan, "Decompose a complex user goal into structured phases and save an interactive markdown plan"),
     "get_morning_briefing": (None, run_get_morning_briefing, "Generate the morning executive briefing with weather, hardware, and tasks"),
     "get_evening_recap": (None, run_get_evening_recap, "Generate the daily evening recap of git commits, tasks, and achievements"),
+    # v6.0 Superpower Tools: Computer GUI Automation
+    "computer_click": (ComputerClickArgs, run_computer_click, "Click mouse at macOS screen coordinates (x, y)"),
+    "computer_move": (ComputerMoveArgs, run_computer_move, "Move mouse cursor to macOS screen coordinates (x, y)"),
+    "computer_type": (ComputerTypeArgs, run_computer_type, "Type text directly at current cursor position via CoreGraphics"),
+    "computer_press_key": (ComputerPressKeyArgs, run_computer_press_key, "Press a key with modifiers (return, space, tab, cmd, shift)"),
+    "computer_get_cursor": (None, run_computer_get_cursor, "Get current cursor coordinates and display resolution"),
+    "computer_send_notification": (ComputerNotifyArgs, run_computer_send_notification, "Send a native macOS banner notification"),
+    # v6.0 NotebookLM-Style Projects with Unlimited Sources
+    "project_create": (ProjectCreateArgs, run_project_create, "Create a NotebookLM-style project workspace with unlimited sources"),
+    "project_add_source": (ProjectAddSourceArgs, run_project_add_source, "Ingest a PDF, file, URL or notes into a project workspace"),
+    "project_list_sources": (ProjectListSourcesArgs, run_project_list_sources, "List all ingested sources and word counts in a project"),
+    "project_query": (ProjectQueryArgs, run_project_query, "FTS5 lexical search across all unlimited project sources"),
+    # v6.0 Multimodal Visual & Audio Explainer Studio
+    "generate_concept_card": (GenerateConceptCardArgs, run_generate_concept_card, "Generate an interactive animated HTML5 concept card with dark mode"),
+    "generate_audio_lesson": (GenerateAudioLessonArgs, run_generate_audio_lesson, "Generate an audio explainer lecture (.m4a) with native TTS voice"),
+    # v6.0 Academic Exam Tutor & Coach
+    "tutor_study_guide": (TutorStudyGuideArgs, run_tutor_study_guide, "Generate a comprehensive exam study guide saved to Documents/AU_Notes"),
+    "tutor_quiz": (TutorQuizArgs, run_tutor_quiz, "Generate a practice exam with multiple-choice questions and full answer key"),
+    "tutor_flashcards": (TutorFlashcardsArgs, run_tutor_flashcards, "Generate Anki-compatible flashcards and TSV export"),
+    "tutor_feynman": (TutorFeynmanArgs, run_tutor_feynman, "Explain any concept at 3 distinct levels (5yo, high school, expert)"),
+    "tutor_grade_answer": (TutorGradeArgs, run_tutor_grade_answer, "Grade student exam answer out of 10 with detailed rubric feedback"),
 }
 
 def get_mcp_tools() -> List[Dict[str, Any]]:
@@ -1219,6 +1519,60 @@ def _execute_legacy_action(action_str: str) -> ToolResult:
     # get_evening_recap
     if "recap" in action_str.lower():
         return run_get_evening_recap()
+
+    # computer_click(x, y)
+    m = re.match(r'computer_click\((\d+),\s*(\d+)\)', action_str, re.IGNORECASE)
+    if m:
+        return run_computer_click(ComputerClickArgs(x=int(m.group(1)), y=int(m.group(2))))
+
+    # computer_move(x, y)
+    m = re.match(r'computer_move\((\d+),\s*(\d+)\)', action_str, re.IGNORECASE)
+    if m:
+        return run_computer_move(ComputerMoveArgs(x=int(m.group(1)), y=int(m.group(2))))
+
+    # computer_type("text")
+    m = re.match(r'computer_type\([\'"]?(.*?)[\'"]?\)', action_str, re.IGNORECASE)
+    if m:
+        return run_computer_type(ComputerTypeArgs(text=m.group(1).strip("'\"")))
+
+    # computer_get_cursor
+    if "get_cursor" in action_str.lower():
+        return run_computer_get_cursor()
+
+    # project_query("project", "query")
+    m = re.match(r'project_query\([\'"]?(.*?)[\'"]?,\s*[\'"]?(.*?)[\'"]?\)', action_str, re.IGNORECASE)
+    if m:
+        return run_project_query(ProjectQueryArgs(project_id=m.group(1).strip("'\""), query=m.group(2).strip("'\"")))
+
+    # tutor_study_guide("topic")
+    m = re.match(r'tutor_study_guide\([\'"]?(.*?)[\'"]?\)', action_str, re.IGNORECASE)
+    if m:
+        return run_tutor_study_guide(TutorStudyGuideArgs(topic=m.group(1).strip("'\"")))
+
+    # tutor_quiz("topic")
+    m = re.match(r'tutor_quiz\([\'"]?(.*?)[\'"]?\)', action_str, re.IGNORECASE)
+    if m:
+        return run_tutor_quiz(TutorQuizArgs(topic=m.group(1).strip("'\"")))
+
+    # tutor_flashcards("topic")
+    m = re.match(r'tutor_flashcards\([\'"]?(.*?)[\'"]?\)', action_str, re.IGNORECASE)
+    if m:
+        return run_tutor_flashcards(TutorFlashcardsArgs(topic=m.group(1).strip("'\"")))
+
+    # tutor_feynman("concept")
+    m = re.match(r'tutor_feynman\([\'"]?(.*?)[\'"]?\)', action_str, re.IGNORECASE)
+    if m:
+        return run_tutor_feynman(TutorFeynmanArgs(concept=m.group(1).strip("'\"")))
+
+    # generate_concept_card("concept")
+    m = re.match(r'generate_concept_card\([\'"]?(.*?)[\'"]?\)', action_str, re.IGNORECASE)
+    if m:
+        return run_generate_concept_card(GenerateConceptCardArgs(concept_name=m.group(1).strip("'\"")))
+
+    # generate_audio_lesson("topic")
+    m = re.match(r'generate_audio_lesson\([\'"]?(.*?)[\'"]?\)', action_str, re.IGNORECASE)
+    if m:
+        return run_generate_audio_lesson(GenerateAudioLessonArgs(topic=m.group(1).strip("'\"")))
 
     # execute_bash("command")
     m = re.match(r'execute_bash\([\'"]?(.*?)[\'"]?\)', action_str, re.IGNORECASE | re.DOTALL)

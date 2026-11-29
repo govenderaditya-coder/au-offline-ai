@@ -436,6 +436,170 @@ class AUApplicationDelegate: NSObject, NSApplicationDelegate, WKNavigationDelega
         try? process.run()
     }
 
+    // MARK: - v6.0 Superpower Action Handlers
+
+    @objc func openProjectsManager() {
+        let alert = NSAlert()
+        alert.messageText = "📁 NotebookLM Projects & Unlimited Sources"
+        alert.informativeText = "Manage unlimited files, research papers, Markdown notes, and URLs grounded for local AI synthesis and exam prep."
+        alert.alertStyle = .informational
+        alert.addButton(withTitle: "Open Projects Folder")
+        alert.addButton(withTitle: "List Projects in Terminal")
+        alert.addButton(withTitle: "Ingest New Source...")
+        alert.addButton(withTitle: "Close")
+
+        let resp = alert.runModal()
+        if resp == .alertFirstButtonReturn {
+            let path = NSString(string: "~/.offline-ai/projects").expandingTildeInPath
+            try? FileManager.default.createDirectory(atPath: path, withIntermediateDirectories: true)
+            NSWorkspace.shared.open(URL(fileURLWithPath: path))
+        } else if resp == .alertSecondButtonReturn {
+            let cmd = "python3 \"\(NSString(string: "~/Downloads/offline ai/src/app/au_cli.py").expandingTildeInPath)\" --projects"
+            let terminalScript = "osascript -e 'tell application \"Terminal\" to do script \"\(cmd)\"'"
+            let p = Process()
+            p.launchPath = "/bin/bash"
+            p.arguments = ["-c", terminalScript]
+            try? p.run()
+        } else if resp == .alertThirdButtonReturn {
+            let panel = NSOpenPanel()
+            panel.canChooseFiles = true
+            panel.canChooseDirectories = false
+            panel.allowsMultipleSelection = true
+            panel.prompt = "Ingest into Project"
+            if panel.runModal() == .OK {
+                for url in panel.urls {
+                    let cmd = "python3 \"\(NSString(string: "~/Downloads/offline ai/src/app/au_cli.py").expandingTildeInPath)\" --project General --add-source \"\(url.path)\""
+                    let p = Process()
+                    p.launchPath = "/bin/bash"
+                    p.arguments = ["-c", cmd]
+                    try? p.run()
+                }
+                statusDetailLabel?.stringValue = "Ingested \(panel.urls.count) source(s) into Project Hub"
+            }
+        }
+    }
+
+    @objc func openExamTutor() {
+        let alert = NSAlert()
+        alert.messageText = "🎓 AU Academic Exam Tutor & Coach"
+        alert.informativeText = "Prepare for exams with comprehensive study guides, practice exams with detailed answer keys, Anki flashcards, or Feynman explanations.\n\nEnter your topic or exam subject:"
+        alert.alertStyle = .informational
+        let input = NSTextField(frame: NSRect(x: 0, y: 0, width: 320, height: 24))
+        input.placeholderString = "e.g. Distributed Systems, Quantum Physics, Calculus III"
+        alert.accessoryView = input
+        alert.addButton(withTitle: "📚 Study Guide")
+        alert.addButton(withTitle: "📝 Practice Exam")
+        alert.addButton(withTitle: "📇 Flashcards (Anki)")
+        alert.addButton(withTitle: "🧠 Feynman Explainer")
+        alert.addButton(withTitle: "Cancel")
+
+        let resp = alert.runModal()
+        let topic = input.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !topic.isEmpty else { return }
+
+        var flag = "--study-guide"
+        if resp == .alertSecondButtonReturn { flag = "--quiz" }
+        else if resp == .alertThirdButtonReturn { flag = "--flashcards" }
+        else if resp.rawValue == 1003 { flag = "--feynman" }
+        else if resp.rawValue == 1004 { return }
+
+        let cmd = "python3 \"\(NSString(string: "~/Downloads/offline ai/src/app/au_cli.py").expandingTildeInPath)\" \(flag) \"\(topic)\""
+        let terminalScript = "osascript -e 'tell application \"Terminal\" to do script \"\(cmd)\"'"
+        let p = Process()
+        p.launchPath = "/bin/bash"
+        p.arguments = ["-c", terminalScript]
+        try? p.run()
+        statusDetailLabel?.stringValue = "Generating exam tutor materials for: \(topic)..."
+    }
+
+    @objc func openConceptStudio() {
+        let alert = NSAlert()
+        alert.messageText = "💡 AU Concept Media Studio"
+        alert.informativeText = "Generate animated dark-mode HTML5 concept cards or audio explainer lectures (.m4a) to master difficult topics visually and auditorily.\n\nEnter concept name:"
+        alert.alertStyle = .informational
+        let input = NSTextField(frame: NSRect(x: 0, y: 0, width: 320, height: 24))
+        input.placeholderString = "e.g. Backpropagation, Neural Attention, CRDTs"
+        alert.accessoryView = input
+        alert.addButton(withTitle: "🎨 Animated HTML5 Card")
+        alert.addButton(withTitle: "🎙️ Audio Explainer Lecture")
+        alert.addButton(withTitle: "📂 Open Visuals Folder")
+        alert.addButton(withTitle: "Cancel")
+
+        let resp = alert.runModal()
+        if resp == .alertThirdButtonReturn {
+            let path = NSString(string: "~/Documents/AU_Notes/Visuals").expandingTildeInPath
+            try? FileManager.default.createDirectory(atPath: path, withIntermediateDirectories: true)
+            NSWorkspace.shared.open(URL(fileURLWithPath: path))
+            return
+        }
+        let concept = input.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !concept.isEmpty else { return }
+
+        var flag = "--concept"
+        if resp == .alertSecondButtonReturn { flag = "--audio-lesson" }
+        else if resp.rawValue == 1003 { return }
+
+        let cmd = "python3 \"\(NSString(string: "~/Downloads/offline ai/src/app/au_cli.py").expandingTildeInPath)\" \(flag) \"\(concept)\""
+        let terminalScript = "osascript -e 'tell application \"Terminal\" to do script \"\(cmd)\"'"
+        let p = Process()
+        p.launchPath = "/bin/bash"
+        p.arguments = ["-c", terminalScript]
+        try? p.run()
+        statusDetailLabel?.stringValue = "Creating concept media for: \(concept)..."
+    }
+
+    @objc func configureOpenRouter() {
+        let alert = NSAlert()
+        alert.messageText = "☁️ OpenRouter Frontier Cloud AI Setup"
+        alert.informativeText = "Access Claude 3.7 Sonnet, DeepSeek R1, GPT-4o, and Gemini 2.0 Flash alongside your 100% offline M4 local models.\n\nEnter your OpenRouter API Key (sk-or-v1-...):"
+        alert.alertStyle = .informational
+        let input = NSSecureTextField(frame: NSRect(x: 0, y: 0, width: 320, height: 24))
+        input.placeholderString = "sk-or-v1-..."
+        alert.accessoryView = input
+        alert.addButton(withTitle: "Save Key")
+        alert.addButton(withTitle: "View Available Models")
+        alert.addButton(withTitle: "Cancel")
+
+        let resp = alert.runModal()
+        if resp == .alertFirstButtonReturn {
+            let key = input.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !key.isEmpty {
+                let cmd = "python3 \"\(NSString(string: "~/Downloads/offline ai/src/app/au_cli.py").expandingTildeInPath)\" --set-key \"\(key)\""
+                let p = Process()
+                p.launchPath = "/bin/bash"
+                p.arguments = ["-c", cmd]
+                try? p.run()
+                statusDetailLabel?.stringValue = "OpenRouter API Key saved successfully"
+            }
+        } else if resp == .alertSecondButtonReturn {
+            let cmd = "python3 \"\(NSString(string: "~/Downloads/offline ai/src/app/au_cli.py").expandingTildeInPath)\" --models"
+            let terminalScript = "osascript -e 'tell application \"Terminal\" to do script \"\(cmd)\"'"
+            let p = Process()
+            p.launchPath = "/bin/bash"
+            p.arguments = ["-c", terminalScript]
+            try? p.run()
+        }
+    }
+
+    @objc func triggerComputerControl() {
+        let alert = NSAlert()
+        alert.messageText = "🖱️ AU Full Computer GUI Automation"
+        alert.informativeText = "AU has native macOS CoreGraphics automation to click, type, and control applications directly on Apple Silicon.\n\nQuick Commands:\n• au --cursor (Read mouse coordinates)\n• au --click X Y (Click at coordinates)\n• au --type 'Text' (Type text)\n\nDo you want to test cursor coordinate telemetry?"
+        alert.alertStyle = .informational
+        alert.addButton(withTitle: "Show Cursor Pos in Terminal")
+        alert.addButton(withTitle: "Close")
+
+        let resp = alert.runModal()
+        if resp == .alertFirstButtonReturn {
+            let cmd = "python3 \"\(NSString(string: "~/Downloads/offline ai/src/app/au_cli.py").expandingTildeInPath)\" --cursor"
+            let terminalScript = "osascript -e 'tell application \"Terminal\" to do script \"\(cmd)\"'"
+            let p = Process()
+            p.launchPath = "/bin/bash"
+            p.arguments = ["-c", terminalScript]
+            try? p.run()
+        }
+    }
+
     // MARK: - Voice Settings Dispatcher
     @objc func voiceSelectionChanged(_ sender: NSSegmentedControl) {
         var mode = "female"
@@ -927,6 +1091,9 @@ class AUApplicationDelegate: NSObject, NSApplicationDelegate, WKNavigationDelega
         return [
             NSToolbarItem.Identifier("VoiceAssistantItem"),
             NSToolbarItem.Identifier("PersonaItem"),
+            NSToolbarItem.Identifier("ProjectsItem"),
+            NSToolbarItem.Identifier("ExamTutorItem"),
+            NSToolbarItem.Identifier("ConceptStudioItem"),
             NSToolbarItem.Identifier("ArtifactsItem"),
             NSToolbarItem.Identifier("MemoryItem"),
             .flexibleSpace,
@@ -965,6 +1132,42 @@ class AUApplicationDelegate: NSObject, NSApplicationDelegate, WKNavigationDelega
             selector.selectedSegment = loadPersonaPreference()
             self.personaSegmentedControl = selector
             item.view = selector
+            return item
+        } else if itemIdentifier.rawValue == "ProjectsItem" {
+            let item = NSToolbarItem(itemIdentifier: itemIdentifier)
+            item.label = "Projects & Sources"
+            item.paletteLabel = "Projects & Unlimited Sources"
+            item.toolTip = "NotebookLM-style workspace with unlimited sources (PDFs, notes, URLs) for grounded AI study"
+
+            let btn = NSButton(title: " Projects", target: self, action: #selector(openProjectsManager))
+            btn.bezelStyle = .rounded
+            btn.image = NSImage(systemSymbolName: "folder.badge.gearshape", accessibilityDescription: "Projects")
+            btn.imagePosition = .imageLeading
+            item.view = btn
+            return item
+        } else if itemIdentifier.rawValue == "ExamTutorItem" {
+            let item = NSToolbarItem(itemIdentifier: itemIdentifier)
+            item.label = "Exam Tutor"
+            item.paletteLabel = "Academic Exam Tutor"
+            item.toolTip = "Generate study guides, practice exams with answer keys, and Anki flashcards"
+
+            let btn = NSButton(title: " Exam Tutor", target: self, action: #selector(openExamTutor))
+            btn.bezelStyle = .rounded
+            btn.image = NSImage(systemSymbolName: "graduationcap.fill", accessibilityDescription: "Exam Tutor")
+            btn.imagePosition = .imageLeading
+            item.view = btn
+            return item
+        } else if itemIdentifier.rawValue == "ConceptStudioItem" {
+            let item = NSToolbarItem(itemIdentifier: itemIdentifier)
+            item.label = "Concepts"
+            item.paletteLabel = "Multimodal Concept Studio"
+            item.toolTip = "Generate animated HTML5 concept cards and audio explainer lectures"
+
+            let btn = NSButton(title: " Concepts", target: self, action: #selector(openConceptStudio))
+            btn.bezelStyle = .rounded
+            btn.image = NSImage(systemSymbolName: "sparkles.tv", accessibilityDescription: "Concept Studio")
+            btn.imagePosition = .imageLeading
+            item.view = btn
             return item
         } else if itemIdentifier.rawValue == "ArtifactsItem" {
             let item = NSToolbarItem(itemIdentifier: itemIdentifier)
@@ -1203,6 +1406,12 @@ class AUApplicationDelegate: NSObject, NSApplicationDelegate, WKNavigationDelega
         assistantMenu.addItem(withTitle: "Analyze Active Screen (Vision OCR)", action: #selector(triggerScreenAnalysis), keyEquivalent: "S")
         assistantMenu.addItem(withTitle: "Morning Executive Briefing", action: #selector(showMorningBriefing), keyEquivalent: "B")
         assistantMenu.addItem(withTitle: "View Learned Behavioral Rules", action: #selector(showLearnedRules), keyEquivalent: "L")
+        assistantMenu.addItem(NSMenuItem.separator())
+        assistantMenu.addItem(withTitle: "NotebookLM Projects & Sources...", action: #selector(openProjectsManager), keyEquivalent: "p")
+        assistantMenu.addItem(withTitle: "Academic Exam Tutor...", action: #selector(openExamTutor), keyEquivalent: "e")
+        assistantMenu.addItem(withTitle: "Concept Media & Explainer Studio...", action: #selector(openConceptStudio), keyEquivalent: "c")
+        assistantMenu.addItem(withTitle: "OpenRouter Cloud Frontier Models...", action: #selector(configureOpenRouter), keyEquivalent: "")
+        assistantMenu.addItem(withTitle: "Computer GUI Automation (CoreGraphics)...", action: #selector(triggerComputerControl), keyEquivalent: "")
 
         // Edit Menu
         let editMenuItem = NSMenuItem()
