@@ -612,6 +612,159 @@ class GenerateAudioLessonArgs(BaseModel):
     topic: str = Field(..., min_length=2, description="Topic for the audio explainer lesson")
     script: str = Field("", description="Optional custom lecture script")
 
+# ==============================================================================
+# v7.0 Tier 1-3 Tools: Code Interpreter, Semantic RAG, OCR, Study, Productivity
+# ==============================================================================
+
+class CodeExecuteArgs(BaseModel):
+    code: str = Field(..., min_length=1, description="Python code to execute in sandbox")
+
+class CodePlotArgs(BaseModel):
+    code: str = Field(..., min_length=1, description="Plotting Python code using plt")
+    title: str = Field("", description="Optional plot title")
+
+class CodeAnalyzeCsvArgs(BaseModel):
+    path: str = Field(..., min_length=1, description="Path to CSV file")
+    query: str = Field("", description="Optional analysis question")
+
+class CodeMathEvalArgs(BaseModel):
+    expression: str = Field(..., min_length=1, description="Mathematical expression to evaluate")
+
+class SemanticSearchArgs(BaseModel):
+    query: str = Field(..., min_length=2, description="Semantic search query")
+    project_id: str = Field("", description="Optional project ID filter")
+    top_k: int = Field(5, ge=1, le=20, description="Number of results to return")
+
+class EmbedDocumentArgs(BaseModel):
+    path: str = Field(..., min_length=1, description="File path to embed")
+    project_id: str = Field("", description="Optional project ID association")
+
+class OcrImageArgs(BaseModel):
+    path: str = Field(..., min_length=1, description="Image path for Apple Vision OCR")
+
+class OcrToNotesArgs(BaseModel):
+    image_path: str = Field(..., min_length=1, description="Image path to convert to structured Markdown note")
+    title: str = Field("", description="Optional note title")
+
+class OcrToProjectArgs(BaseModel):
+    image_path: str = Field(..., min_length=1, description="Image path to OCR and ingest into project")
+    project_id: str = Field("General", description="Target project ID or name")
+
+class PomodoroStartArgs(BaseModel):
+    topic: str = Field("Study", description="Study topic for Pomodoro focus session")
+    duration_min: int = Field(25, ge=1, le=180, description="Duration in minutes")
+
+class PomodoroStatsArgs(BaseModel):
+    days: int = Field(7, ge=1, le=365, description="Lookback days for study stats")
+
+class VisualizeDataArgs(BaseModel):
+    data_json: str = Field(..., min_length=2, description='JSON data object e.g. {"labels":["A","B"],"values":[10,20]}')
+    chart_type: str = Field("bar", description="Chart type: bar, line, pie, scatter, histogram")
+    title: str = Field("Chart", description="Chart title")
+
+class VisualizeConceptArgs(BaseModel):
+    concept: str = Field(..., min_length=2, description="Concept to turn into SVG/HTML infographic")
+    explanation: str = Field("", description="Optional custom explanation")
+
+class GenerateMindmapArgs(BaseModel):
+    topic: str = Field(..., min_length=2, description="Topic for interactive HTML5 mind map")
+
+class SrsAddCardArgs(BaseModel):
+    front: str = Field(..., min_length=1, description="Flashcard front/question")
+    back: str = Field(..., min_length=1, description="Flashcard back/answer")
+    topic: str = Field("General", description="Deck/topic name")
+
+class SrsGradeCardArgs(BaseModel):
+    card_id: str = Field(..., min_length=1, description="SRS card ID")
+    quality: int = Field(..., ge=0, le=5, description="SM-2 quality grade 0-5")
+
+class ScreenRecordStartArgs(BaseModel):
+    duration: int = Field(60, ge=5, le=600, description="Max recording duration in seconds")
+    audio: bool = Field(False, description="Whether to capture audio")
+
+class CalendarAddEventArgs(BaseModel):
+    title: str = Field(..., min_length=1, description="Event title")
+    date: str = Field(..., min_length=4, description="Date YYYY-MM-DD")
+    start_time: str = Field("09:00", description="Start time HH:MM")
+    end_time: str = Field("10:00", description="End time HH:MM")
+    calendar: str = Field("Home", description="macOS Calendar name")
+
+class CalendarScheduleStudyArgs(BaseModel):
+    topic: str = Field(..., min_length=1, description="Study topic")
+    date: str = Field(..., min_length=4, description="Date YYYY-MM-DD")
+    start_time: str = Field("09:00", description="Start time HH:MM")
+    duration_min: int = Field(60, ge=15, le=480, description="Duration in minutes")
+
+class EmailDraftArgs(BaseModel):
+    to: str = Field(..., description="Recipient email address")
+    subject: str = Field(..., description="Email subject")
+    body: str = Field(..., description="Email body text")
+
+class SummarizeYoutubeArgs(BaseModel):
+    url: str = Field(..., min_length=5, description="YouTube video URL")
+
+class SummarizeTranscriptArgs(BaseModel):
+    text: str = Field(..., min_length=10, description="Transcript text to summarize")
+    title: str = Field("Transcript", description="Title for the saved summary")
+
+class ClipboardHistoryArgs(BaseModel):
+    limit: int = Field(20, ge=1, le=200, description="Number of history entries")
+
+class ClipboardSearchArgs(BaseModel):
+    query: str = Field(..., min_length=1, description="Search query in clipboard history")
+    limit: int = Field(10, ge=1, le=100, description="Max matching entries")
+
+class ExamStartArgs(BaseModel):
+    topic: str = Field(..., min_length=2, description="Exam topic")
+    num_questions: int = Field(10, ge=1, le=50, description="Number of exam questions")
+    time_limit_min: int = Field(30, ge=1, le=240, description="Exam time limit in minutes")
+
+class ExamSubmitArgs(BaseModel):
+    exam_id: str = Field(..., min_length=1, description="Exam session ID")
+    answers_json: str = Field(..., min_length=2, description="JSON dict mapping question num strings to answers")
+
+class ExamHistoryArgs(BaseModel):
+    limit: int = Field(10, ge=1, le=100, description="Max past exams")
+
+class DashboardArgs(BaseModel):
+    auto_open: bool = Field(True, description="Whether to open the generated dashboard in the default browser")
+
+class DailyPlanArgs(BaseModel):
+    exam_dates_json: str = Field("", description='Optional JSON dict e.g. {"OS":"2026-12-15"}')
+    available_hours: float = Field(6.0, ge=0.5, le=16.0, description="Available study hours today")
+
+class AddExamDateArgs(BaseModel):
+    subject: str = Field(..., min_length=1, description="Exam subject")
+    date: str = Field(..., min_length=4, description="Exam date YYYY-MM-DD")
+
+class OrganizeDownloadsArgs(BaseModel):
+    directory: str = Field("~/Downloads", description="Directory path to organize")
+
+class SetOrganizeRulesArgs(BaseModel):
+    rules_json: str = Field(..., min_length=2, description="JSON mapping folder names to extension lists")
+
+class SocraticStartArgs(BaseModel):
+    topic: str = Field(..., min_length=2, description="Topic for Socratic tutoring dialogue")
+    difficulty: str = Field("medium", description="Difficulty: easy, medium, hard")
+
+class SocraticAnswerArgs(BaseModel):
+    session_id: str = Field(..., min_length=1, description="Active Socratic session ID")
+    response: str = Field(..., min_length=1, description="Student response text")
+
+class BilingualFlashcardsArgs(BaseModel):
+    topic: str = Field(..., min_length=2, description="Topic for bilingual flashcards")
+    target_lang: str = Field("Spanish", description="Target language")
+    source_lang: str = Field("English", description="Source language")
+    count: int = Field(15, ge=3, le=50, description="Number of flashcards")
+
+class PronounceTextArgs(BaseModel):
+    text: str = Field(..., min_length=1, description="Text to pronounce")
+    language: str = Field("en", description="Language code (en, es, fr, de, hi, ja, zh, it, pt, ko)")
+
+class GenerateResumeArgs(BaseModel):
+    details_or_prompt: str = Field(..., min_length=5, description="JSON resume details dict or natural language profile description")
+    template: str = Field("professional", description="Template: professional, academic, creative, minimal")
+
 # --- Runners ---
 
 def run_get_clipboard() -> ToolResult:
@@ -1067,7 +1220,10 @@ def run_project_query(args: ProjectQueryArgs) -> ToolResult:
             return ToolResult(success=True, message="No relevant excerpts found in project sources.", data={"chunks": []})
         lines = [f"Found {len(chunks)} relevant excerpt(s) in project sources:"]
         for i, c in enumerate(chunks, 1):
-            lines.append(f"\n--- [{c['source_title']}] (Chunk #{c['chunk_index']}) ---\n{c['text']}")
+            src_title = c.get("source_title", "Project Source")
+            chk_idx = c.get("chunk_index", i - 1)
+            body = c.get("text") or c.get("content") or ""
+            lines.append(f"\n--- [{src_title}] (Chunk #{chk_idx}) ---\n{body}")
         return ToolResult(success=True, message="\n".join(lines), data={"chunks": chunks})
     except Exception as e:
         return ToolResult(success=False, message=f"project_query error: {e}")
@@ -1147,6 +1303,506 @@ def run_generate_audio_lesson(args: GenerateAudioLessonArgs) -> ToolResult:
     except Exception as e:
         return ToolResult(success=False, message=f"generate_audio_lesson error: {e}")
 
+# --- v7.0 Tier 1-3 Runners ---
+
+def _resolve_project_id(proj_ref: str) -> str:
+    """Resolves project name or ID into exact project ID via AUProjectHub."""
+    from au_projects import AUProjectHub
+    hub = AUProjectHub()
+    for p in hub.list_projects():
+        if p["id"] == proj_ref or p["name"].lower() == proj_ref.lower():
+            return p["id"]
+    active = hub.get_active_project()
+    return active["id"] if active else proj_ref
+
+def run_code_execute(args: CodeExecuteArgs) -> ToolResult:
+    """Executes Python code in the sandboxed subprocess."""
+    try:
+        from au_code_interpreter import AUCodeInterpreter
+        res = AUCodeInterpreter().execute(args.code)
+        ok = bool(res.get("success", False))
+        out = res.get("stdout", "").strip()
+        ret = res.get("return_value", "").strip()
+        err = res.get("stderr", "").strip()
+        parts = []
+        if out:
+            parts.append(f"Stdout:\n{out}")
+        if ret:
+            parts.append(f"Return: {ret}")
+        if err:
+            parts.append(f"Stderr:\n{err}")
+        msg = "\n".join(parts) if parts else f"Executed in {res.get('execution_time', 0):.3f}s (no output)"
+        return ToolResult(success=ok, message=msg, data=res)
+    except Exception as e:
+        return ToolResult(success=False, message=f"code_execute error: {e}")
+
+def run_code_plot(args: CodePlotArgs) -> ToolResult:
+    """Executes plotting Python code and saves PNG image."""
+    try:
+        from au_code_interpreter import AUCodeInterpreter
+        res = AUCodeInterpreter().plot(args.code, title=args.title)
+        ok = bool(res.get("success", False))
+        msg = f"Plot saved at: {res.get('image_path', '')}" if ok else f"Plot failed: {res.get('stdout', '')}"
+        return ToolResult(success=ok, message=msg, data=res)
+    except Exception as e:
+        return ToolResult(success=False, message=f"code_plot error: {e}")
+
+def run_code_analyze_csv(args: CodeAnalyzeCsvArgs) -> ToolResult:
+    """Analyzes a CSV file and computes summary statistics."""
+    try:
+        from au_code_interpreter import AUCodeInterpreter
+        res = AUCodeInterpreter().analyze_csv(args.path, query=args.query)
+        ok = bool(res.get("success", False))
+        msg = res.get("summary", "") or f"Analyzed {res.get('row_count', 0)} rows"
+        return ToolResult(success=ok, message=msg, data=res)
+    except Exception as e:
+        return ToolResult(success=False, message=f"code_analyze_csv error: {e}")
+
+def run_code_math_eval(args: CodeMathEvalArgs) -> ToolResult:
+    """Safely evaluates a math expression."""
+    try:
+        from au_code_interpreter import AUCodeInterpreter
+        res = AUCodeInterpreter().math_eval(args.expression)
+        ok = "error" not in str(res.get("result", "")).lower() and bool(res.get("result"))
+        return ToolResult(success=True, message=f"{res.get('expression', args.expression)} = {res.get('result', '')}", data=res)
+    except Exception as e:
+        return ToolResult(success=False, message=f"code_math_eval error: {e}")
+
+def run_semantic_search(args: SemanticSearchArgs) -> ToolResult:
+    """Runs local semantic vector search over embedded project chunks."""
+    try:
+        from au_embeddings import AUEmbeddingEngine
+        pid = _resolve_project_id(args.project_id) if args.project_id else ""
+        hits = AUEmbeddingEngine().semantic_search(args.query, project_id=pid, top_k=args.top_k)
+        if not hits:
+            return ToolResult(success=True, message="No semantic matches found.", data={"hits": []})
+        lines = [f"Found {len(hits)} semantic match(es):"]
+        for i, h in enumerate(hits, 1):
+            lines.append(f"\n[{i}] score={h.get('similarity', 0):.4f} ({h.get('source_id', '')})\n{h.get('text', '')[:400]}")
+        return ToolResult(success=True, message="\n".join(lines), data={"hits": hits})
+    except Exception as e:
+        return ToolResult(success=False, message=f"semantic_search error: {e}")
+
+def run_embed_document(args: EmbedDocumentArgs) -> ToolResult:
+    """Chunks and embeds a local file into semantic vector DB."""
+    try:
+        from au_embeddings import AUEmbeddingEngine
+        pid = _resolve_project_id(args.project_id) if args.project_id else ""
+        res = AUEmbeddingEngine().embed_document(args.path, project_id=pid)
+        return ToolResult(success=True, message=f"Embedded {res.get('chunks_embedded', 0)} chunks from {res.get('path', args.path)}", data=res)
+    except Exception as e:
+        return ToolResult(success=False, message=f"embed_document error: {e}")
+
+def run_ocr_image(args: OcrImageArgs) -> ToolResult:
+    """Runs Apple Vision OCR on an image or handwritten page."""
+    try:
+        from au_photo_ocr import AUPhotoOCR
+        res = AUPhotoOCR().ocr_image(args.path)
+        ok = bool(res.get("success", False))
+        msg = f"OCR ({res.get('word_count', 0)} words):\n{res.get('text', '')}" if ok else f"OCR failed: {res.get('error', 'unknown error')}"
+        return ToolResult(success=ok, message=msg, data=res)
+    except Exception as e:
+        return ToolResult(success=False, message=f"ocr_image error: {e}")
+
+def run_ocr_to_notes(args: OcrToNotesArgs) -> ToolResult:
+    """Runs OCR on image and writes structured Markdown note."""
+    try:
+        from au_photo_ocr import AUPhotoOCR
+        res = AUPhotoOCR().ocr_to_notes(args.image_path, title=args.title)
+        ok = bool(res.get("success", False))
+        msg = f"OCR Note saved: {res.get('note_path', '')} ({res.get('word_count', 0)} words)" if ok else f"OCR failed: {res.get('error', '')}"
+        return ToolResult(success=ok, message=msg, data=res)
+    except Exception as e:
+        return ToolResult(success=False, message=f"ocr_to_notes error: {e}")
+
+def run_ocr_to_project(args: OcrToProjectArgs) -> ToolResult:
+    """Runs OCR on image and ingests extracted text into AU Project Hub."""
+    try:
+        from au_photo_ocr import AUPhotoOCR
+        pid = _resolve_project_id(args.project_id)
+        res = AUPhotoOCR().ocr_to_project(args.image_path, pid)
+        ok = bool(res.get("success", False))
+        msg = f"OCR ingested into project '{pid}' ({res.get('chunks_indexed', 0)} chunks)" if ok else f"OCR ingest failed: {res.get('error', '')}"
+        return ToolResult(success=ok, message=msg, data=res)
+    except Exception as e:
+        return ToolResult(success=False, message=f"ocr_to_project error: {e}")
+
+def run_pomodoro_start(args: PomodoroStartArgs) -> ToolResult:
+    """Starts a Pomodoro focus session with macOS notification."""
+    try:
+        from au_pomodoro import AUPomodoroTimer
+        res = AUPomodoroTimer().start(topic=args.topic, duration_min=args.duration_min)
+        return ToolResult(success=True, message=f"Pomodoro started: '{res['topic']}' for {res['duration_min']} min (ends {res['ends_at']})", data=res)
+    except Exception as e:
+        return ToolResult(success=False, message=f"pomodoro_start error: {e}")
+
+def run_pomodoro_stop() -> ToolResult:
+    """Stops active Pomodoro session."""
+    try:
+        from au_pomodoro import AUPomodoroTimer
+        res = AUPomodoroTimer().stop()
+        return ToolResult(success=True, message=f"Pomodoro stopped: {res.get('elapsed_min', 0):.1f} min elapsed", data=res)
+    except Exception as e:
+        return ToolResult(success=False, message=f"pomodoro_stop error: {e}")
+
+def run_pomodoro_status() -> ToolResult:
+    """Returns current Pomodoro status."""
+    try:
+        from au_pomodoro import AUPomodoroTimer
+        res = AUPomodoroTimer().status()
+        if res.get("active"):
+            msg = f"Active Pomodoro: '{res['topic']}' ({res['elapsed_min']:.1f}m elapsed, {res['remaining_min']:.1f}m remaining)"
+        else:
+            msg = "No active Pomodoro session."
+        return ToolResult(success=True, message=msg, data=res)
+    except Exception as e:
+        return ToolResult(success=False, message=f"pomodoro_status error: {e}")
+
+def run_pomodoro_stats(args: PomodoroStatsArgs) -> ToolResult:
+    """Returns Pomodoro study analytics."""
+    try:
+        from au_pomodoro import AUPomodoroTimer
+        res = AUPomodoroTimer().stats(days=args.days)
+        msg = f"Study Stats ({args.days}d): {res.get('total_sessions', 0)} sessions, {res.get('total_minutes', 0):.1f} mins, streak {res.get('streak_days', 0)} days"
+        return ToolResult(success=True, message=msg, data=res)
+    except Exception as e:
+        return ToolResult(success=False, message=f"pomodoro_stats error: {e}")
+
+def run_visualize_data(args: VisualizeDataArgs) -> ToolResult:
+    """Generates an HTML5/SVG chart from JSON data."""
+    try:
+        from au_visualizer import AUVisualizer
+        data = json.loads(args.data_json)
+        res = AUVisualizer().visualize_data(data, chart_type=args.chart_type, title=args.title)
+        ok = bool(res.get("success", False))
+        return ToolResult(success=ok, message=f"Chart generated ({res.get('chart_type')}): {res.get('html_path', '')}", data=res)
+    except Exception as e:
+        return ToolResult(success=False, message=f"visualize_data error: {e}")
+
+def run_visualize_concept(args: VisualizeConceptArgs) -> ToolResult:
+    """Generates a visual concept infographic."""
+    try:
+        from au_visualizer import AUVisualizer
+        res = AUVisualizer().visualize_concept(args.concept, explanation=args.explanation)
+        ok = bool(res.get("success", False))
+        return ToolResult(success=ok, message=f"Concept visual created: {res.get('html_path', '')}", data=res)
+    except Exception as e:
+        return ToolResult(success=False, message=f"visualize_concept error: {e}")
+
+def run_generate_mindmap(args: GenerateMindmapArgs) -> ToolResult:
+    """Generates an interactive HTML5 SVG mind map."""
+    try:
+        from au_mindmap import AUMindMapGenerator
+        res = AUMindMapGenerator().generate(args.topic)
+        ok = bool(res.get("success", False))
+        return ToolResult(success=ok, message=f"Mind map generated ({res.get('nodes_count', 0)} nodes): {res.get('html_path', '')}", data=res)
+    except Exception as e:
+        return ToolResult(success=False, message=f"generate_mindmap error: {e}")
+
+def run_srs_add_card(args: SrsAddCardArgs) -> ToolResult:
+    """Adds a flashcard to SM-2 spaced repetition deck."""
+    try:
+        from au_srs import AUSRSScheduler
+        res = AUSRSScheduler().add_card(args.front, args.back, topic=args.topic)
+        return ToolResult(success=True, message=f"Added SRS card {res.get('card_id')} under '{res.get('topic')}'", data=res)
+    except Exception as e:
+        return ToolResult(success=False, message=f"srs_add_card error: {e}")
+
+def run_srs_review_today() -> ToolResult:
+    """Lists flashcards due for spaced repetition review today."""
+    try:
+        from au_srs import AUSRSScheduler
+        cards = AUSRSScheduler().review_today()
+        if not cards:
+            return ToolResult(success=True, message="No SRS flashcards due today.", data={"cards": []})
+        lines = [f"{len(cards)} card(s) due for review today:"]
+        for c in cards[:15]:
+            lines.append(f" • [{c['card_id']}] ({c['topic']}) Q: {c['front']} -> A: {c['back']}")
+        return ToolResult(success=True, message="\n".join(lines), data={"cards": cards})
+    except Exception as e:
+        return ToolResult(success=False, message=f"srs_review_today error: {e}")
+
+def run_srs_grade_card(args: SrsGradeCardArgs) -> ToolResult:
+    """Grades a spaced repetition flashcard with SM-2 quality 0-5."""
+    try:
+        from au_srs import AUSRSScheduler
+        res = AUSRSScheduler().grade_card(args.card_id, args.quality)
+        return ToolResult(success=True, message=f"Card {res['card_id']} graded: next review {res['next_review']} (interval {res['new_interval_days']}d)", data=res)
+    except Exception as e:
+        return ToolResult(success=False, message=f"srs_grade_card error: {e}")
+
+def run_srs_stats() -> ToolResult:
+    """Returns spaced repetition deck statistics."""
+    try:
+        from au_srs import AUSRSScheduler
+        res = AUSRSScheduler().stats()
+        msg = f"SRS Stats: {res.get('total_cards', 0)} total, {res.get('due_today', 0)} due today, {res.get('mastered', 0)} mastered, streak {res.get('review_streak', 0)}d"
+        return ToolResult(success=True, message=msg, data=res)
+    except Exception as e:
+        return ToolResult(success=False, message=f"srs_stats error: {e}")
+
+def run_screen_record_start(args: ScreenRecordStartArgs) -> ToolResult:
+    """Starts macOS screen recording."""
+    try:
+        from au_screen_record import AUScreenRecorder
+        res = AUScreenRecorder().start(duration=args.duration, audio=args.audio)
+        ok = bool(res.get("success", False))
+        return ToolResult(success=ok, message=f"Screen recording started ({args.duration}s): {res.get('recording_path', '')}", data=res)
+    except Exception as e:
+        return ToolResult(success=False, message=f"screen_record_start error: {e}")
+
+def run_screen_record_stop() -> ToolResult:
+    """Stops active screen recording."""
+    try:
+        from au_screen_record import AUScreenRecorder
+        res = AUScreenRecorder().stop()
+        ok = bool(res.get("success", False))
+        return ToolResult(success=ok, message=f"Screen recording stopped: {res.get('recording_path', '')}", data=res)
+    except Exception as e:
+        return ToolResult(success=False, message=f"screen_record_stop error: {e}")
+
+def run_calendar_today() -> ToolResult:
+    """Lists today's macOS Calendar events."""
+    try:
+        from au_calendar import AUCalendarEngine
+        res = AUCalendarEngine().today_events()
+        events = res.get("events", [])
+        if not events:
+            return ToolResult(success=bool(res.get("success", True)), message="No calendar events found for today.", data=res)
+        lines = [f"Today's Calendar Events ({len(events)}):"] + [f" • {e.get('start_time','')} {e.get('title','')}" for e in events]
+        return ToolResult(success=bool(res.get("success", True)), message="\n".join(lines), data=res)
+    except Exception as e:
+        return ToolResult(success=False, message=f"calendar_today error: {e}")
+
+def run_calendar_add_event(args: CalendarAddEventArgs) -> ToolResult:
+    """Adds an event to macOS Calendar."""
+    try:
+        from au_calendar import AUCalendarEngine
+        res = AUCalendarEngine().add_event(args.title, args.date, start_time=args.start_time, end_time=args.end_time, calendar=args.calendar)
+        ok = bool(res.get("success", False))
+        return ToolResult(success=ok, message=f"Calendar event '{args.title}' on {args.date} ({args.start_time}-{args.end_time})", data=res)
+    except Exception as e:
+        return ToolResult(success=False, message=f"calendar_add_event error: {e}")
+
+def run_calendar_schedule_study(args: CalendarScheduleStudyArgs) -> ToolResult:
+    """Schedules a study block in macOS Calendar."""
+    try:
+        from au_calendar import AUCalendarEngine
+        res = AUCalendarEngine().schedule_study(args.topic, args.date, start_time=args.start_time, duration_min=args.duration_min)
+        ok = bool(res.get("success", False))
+        return ToolResult(success=ok, message=f"Study block scheduled: '{res.get('event_title', args.topic)}' on {args.date} ({args.duration_min}m)", data=res)
+    except Exception as e:
+        return ToolResult(success=False, message=f"calendar_schedule_study error: {e}")
+
+def run_email_draft(args: EmailDraftArgs) -> ToolResult:
+    """Opens a draft email in Apple Mail."""
+    try:
+        from au_calendar import AUCalendarEngine
+        res = AUCalendarEngine().draft_email(args.to, args.subject, args.body)
+        ok = bool(res.get("success", False))
+        return ToolResult(success=ok, message=f"Draft email prepared for {args.to}: '{args.subject}'", data=res)
+    except Exception as e:
+        return ToolResult(success=False, message=f"email_draft error: {e}")
+
+def run_summarize_youtube(args: SummarizeYoutubeArgs) -> ToolResult:
+    """Fetches transcript and summarizes a YouTube video."""
+    try:
+        from au_yt_summarizer import AUTranscriptSummarizer
+        res = AUTranscriptSummarizer().summarize_youtube(args.url)
+        ok = bool(res.get("success", False))
+        msg = f"{res.get('title', 'YouTube Summary')}\nSaved: {res.get('file_path', '')}\n\n{res.get('summary', '')}"
+        return ToolResult(success=ok, message=msg, data=res)
+    except Exception as e:
+        return ToolResult(success=False, message=f"summarize_youtube error: {e}")
+
+def run_summarize_transcript(args: SummarizeTranscriptArgs) -> ToolResult:
+    """Summarizes raw transcript text and extracts study points."""
+    try:
+        from au_yt_summarizer import AUTranscriptSummarizer
+        res = AUTranscriptSummarizer().summarize_transcript(args.text, title=args.title)
+        ok = bool(res.get("success", False))
+        msg = f"Transcript Summary saved: {res.get('file_path', '')}\n\n{res.get('summary', '')}"
+        return ToolResult(success=ok, message=msg, data=res)
+    except Exception as e:
+        return ToolResult(success=False, message=f"summarize_transcript error: {e}")
+
+def run_clipboard_capture() -> ToolResult:
+    """Captures current clipboard entry into searchable SQLite history."""
+    try:
+        from au_clipboard import AUClipboardManager
+        res = AUClipboardManager().capture()
+        return ToolResult(success=True, message=f"Captured={res.get('captured')} ({res.get('content_type')}): {res.get('content_preview', '')}", data=res)
+    except Exception as e:
+        return ToolResult(success=False, message=f"clipboard_capture error: {e}")
+
+def run_clipboard_history(args: ClipboardHistoryArgs) -> ToolResult:
+    """Lists recent clipboard history entries."""
+    try:
+        from au_clipboard import AUClipboardManager
+        items = AUClipboardManager().history(limit=args.limit)
+        if not items:
+            return ToolResult(success=True, message="Clipboard history is empty.", data={"entries": []})
+        lines = [f"Clipboard History ({len(items)}):"] + [f" • #{it['id']} [{it['content_type']}] {it['content_preview'][:80]}" for it in items]
+        return ToolResult(success=True, message="\n".join(lines), data={"entries": items})
+    except Exception as e:
+        return ToolResult(success=False, message=f"clipboard_history error: {e}")
+
+def run_clipboard_search(args: ClipboardSearchArgs) -> ToolResult:
+    """Searches saved clipboard history."""
+    try:
+        from au_clipboard import AUClipboardManager
+        items = AUClipboardManager().search(args.query, limit=args.limit)
+        if not items:
+            return ToolResult(success=True, message=f"No clipboard matches for '{args.query}'.", data={"entries": []})
+        lines = [f"Clipboard Matches ({len(items)}):"] + [f" • #{it['id']} [{it['content_type']}] {it['content_preview'][:100]}" for it in items]
+        return ToolResult(success=True, message="\n".join(lines), data={"entries": items})
+    except Exception as e:
+        return ToolResult(success=False, message=f"clipboard_search error: {e}")
+
+def run_exam_start(args: ExamStartArgs) -> ToolResult:
+    """Starts a timed mock exam session."""
+    try:
+        from au_exam_sim import AUExamSimulator
+        res = AUExamSimulator().start_exam(args.topic, num_questions=args.num_questions, time_limit_min=args.time_limit_min)
+        qs = res.get("questions", [])
+        lines = [f"Mock Exam Started (ID: {res['exam_id']}) — {res['topic']} ({res['time_limit_min']}m, {len(qs)} Qs):"]
+        for q in qs:
+            lines.append(f"\nQ{q.get('num')}: {q.get('question')}")
+            for opt in q.get("options", []):
+                lines.append(f"  {opt}")
+        return ToolResult(success=True, message="\n".join(lines), data=res)
+    except Exception as e:
+        return ToolResult(success=False, message=f"exam_start error: {e}")
+
+def run_exam_submit(args: ExamSubmitArgs) -> ToolResult:
+    """Submits and grades answers for a mock exam session."""
+    try:
+        from au_exam_sim import AUExamSimulator
+        answers = json.loads(args.answers_json)
+        res = AUExamSimulator().submit_answers(args.exam_id, answers)
+        ok = "error" not in res
+        msg = f"Exam Graded ({res.get('exam_id')}): {res.get('score', 0)}/{res.get('total', 0)} ({res.get('percentage', 0):.1f}% — Grade {res.get('grade', 'F')})" if ok else str(res.get("error"))
+        return ToolResult(success=ok, message=msg, data=res)
+    except Exception as e:
+        return ToolResult(success=False, message=f"exam_submit error: {e}")
+
+def run_exam_history(args: ExamHistoryArgs) -> ToolResult:
+    """Lists past mock exam sessions and scores."""
+    try:
+        from au_exam_sim import AUExamSimulator
+        items = AUExamSimulator().history(limit=args.limit)
+        if not items:
+            return ToolResult(success=True, message="No past exams recorded.", data={"exams": []})
+        lines = [f"Exam History ({len(items)}):"] + [f" • [{it.get('id')}] {it.get('topic')} — {it.get('score')}/{it.get('total')} ({it.get('grade')})" for it in items]
+        return ToolResult(success=True, message="\n".join(lines), data={"exams": items})
+    except Exception as e:
+        return ToolResult(success=False, message=f"exam_history error: {e}")
+
+def run_generate_dashboard(args: DashboardArgs) -> ToolResult:
+    """Generates interactive HTML5 Study Progress Dashboard."""
+    try:
+        from au_dashboard import AUDashboard
+        res = AUDashboard().generate(auto_open=args.auto_open)
+        st = res.get("stats", {})
+        msg = f"Study Dashboard generated: {res.get('html_path')}\nHours: {st.get('total_study_hours', 0)} | Mastered Cards: {st.get('cards_mastered', 0)} | Exams: {st.get('exams_taken', 0)}"
+        return ToolResult(success=bool(res.get("success", False)), message=msg, data=res)
+    except Exception as e:
+        return ToolResult(success=False, message=f"generate_dashboard error: {e}")
+
+def run_daily_plan(args: DailyPlanArgs) -> ToolResult:
+    """Generates an optimized daily study schedule."""
+    try:
+        from au_planner_daily import AUDailyPlanner
+        dates = json.loads(args.exam_dates_json) if args.exam_dates_json.strip() else None
+        res = AUDailyPlanner().daily_plan(exam_dates=dates, available_hours=args.available_hours)
+        msg = f"Daily Study Plan saved: {res.get('plan_path', '')} ({len(res.get('blocks', []))} blocks, {res.get('total_hours', 0)}h)"
+        return ToolResult(success=bool(res.get("success", False)), message=msg, data=res)
+    except Exception as e:
+        return ToolResult(success=False, message=f"daily_plan error: {e}")
+
+def run_add_exam_date(args: AddExamDateArgs) -> ToolResult:
+    """Registers an upcoming exam date for study planning."""
+    try:
+        from au_planner_daily import AUDailyPlanner
+        res = AUDailyPlanner().add_exam_date(args.subject, args.date)
+        return ToolResult(success=True, message=f"Registered exam: {res['subject']} on {res['date']} ({res['days_until']} days remaining)", data=res)
+    except Exception as e:
+        return ToolResult(success=False, message=f"add_exam_date error: {e}")
+
+def run_organize_downloads(args: OrganizeDownloadsArgs) -> ToolResult:
+    """Organizes ~/Downloads (or target folder) into categorized subdirectories."""
+    try:
+        from au_file_organizer import AUFileOrganizer
+        res = AUFileOrganizer().organize(directory=args.directory)
+        return ToolResult(success=bool(res.get("success", False)), message=f"Organized {args.directory}: {res.get('moved', 0)} moved, {res.get('skipped', 0)} skipped", data=res)
+    except Exception as e:
+        return ToolResult(success=False, message=f"organize_downloads error: {e}")
+
+def run_set_organize_rules(args: SetOrganizeRulesArgs) -> ToolResult:
+    """Saves custom file organization rules JSON."""
+    try:
+        from au_file_organizer import AUFileOrganizer
+        rules = json.loads(args.rules_json)
+        res = AUFileOrganizer().set_rules(rules)
+        return ToolResult(success=True, message=f"Saved organization rules for {len(res)} categories.", data={"rules": res})
+    except Exception as e:
+        return ToolResult(success=False, message=f"set_organize_rules error: {e}")
+
+def run_socratic_start(args: SocraticStartArgs) -> ToolResult:
+    """Starts an interactive Socratic tutoring dialogue."""
+    try:
+        from au_socratic import AUSocraticTutor
+        res = AUSocraticTutor().start(args.topic, difficulty=args.difficulty)
+        msg = f"Socratic Session Started (ID: {res['session_id']}) — Topic: {res['topic']}\n\nQuestion {res['turn']}: {res['question']}"
+        return ToolResult(success=True, message=msg, data=res)
+    except Exception as e:
+        return ToolResult(success=False, message=f"socratic_start error: {e}")
+
+def run_socratic_answer(args: SocraticAnswerArgs) -> ToolResult:
+    """Submits a student response to an active Socratic session."""
+    try:
+        from au_socratic import AUSocraticTutor
+        res = AUSocraticTutor().answer(args.session_id, args.response)
+        msg = f"Verdict ({'Correct' if res.get('is_correct') else 'Keep Thinking'}): {res.get('evaluation', '')}\nNext Q{res.get('turn', '')}: {res.get('next_question', '')}"
+        return ToolResult(success=True, message=msg, data=res)
+    except Exception as e:
+        return ToolResult(success=False, message=f"socratic_answer error: {e}")
+
+def run_tutor_bilingual_flashcards(args: BilingualFlashcardsArgs) -> ToolResult:
+    """Generates bilingual flashcards with pronunciation guides."""
+    try:
+        from au_multilang_flash import AUMultiLangFlashcards
+        res = AUMultiLangFlashcards().generate(args.topic, source_lang=args.source_lang, target_lang=args.target_lang, count=args.count)
+        msg = f"Generated {res.get('count', 0)} bilingual flashcards ({args.source_lang}->{args.target_lang})\nMarkdown: {res.get('file_path', '')}\nTSV: {res.get('tsv_path', '')}"
+        return ToolResult(success=bool(res.get("success", False)), message=msg, data=res)
+    except Exception as e:
+        return ToolResult(success=False, message=f"tutor_bilingual_flashcards error: {e}")
+
+def run_pronounce_text(args: PronounceTextArgs) -> ToolResult:
+    """Speaks text using language-appropriate macOS TTS voice."""
+    try:
+        from au_multilang_flash import AUMultiLangFlashcards
+        res = AUMultiLangFlashcards().pronounce(args.text, language=args.language)
+        return ToolResult(success=bool(res.get("success", False)), message=f"Pronounced '{args.text}' in {res.get('language')} via voice {res.get('voice')}", data=res)
+    except Exception as e:
+        return ToolResult(success=False, message=f"pronounce_text error: {e}")
+
+def run_generate_resume(args: GenerateResumeArgs) -> ToolResult:
+    """Generates formatted Markdown and HTML Resume/CV."""
+    try:
+        from au_resume import AUResumeBuilder
+        rb = AUResumeBuilder()
+        raw = args.details_or_prompt.strip()
+        if raw.startswith("{"):
+            details = json.loads(raw)
+            res = rb.generate(details, template=args.template)
+        else:
+            res = rb.from_prompt(raw, template=args.template)
+        msg = f"Resume generated ({res.get('template')} template)\nHTML: {res.get('html_path', '')}\nMarkdown: {res.get('md_path', '')}"
+        return ToolResult(success=bool(res.get("success", False)), message=msg, data=res)
+    except Exception as e:
+        return ToolResult(success=False, message=f"generate_resume error: {e}")
+
 # ==============================================================================
 # Model Context Protocol (MCP) Registry
 # ==============================================================================
@@ -1218,6 +1874,53 @@ TOOL_REGISTRY = {
     "tutor_flashcards": (TutorFlashcardsArgs, run_tutor_flashcards, "Generate Anki-compatible flashcards and TSV export"),
     "tutor_feynman": (TutorFeynmanArgs, run_tutor_feynman, "Explain any concept at 3 distinct levels (5yo, high school, expert)"),
     "tutor_grade_answer": (TutorGradeArgs, run_tutor_grade_answer, "Grade student exam answer out of 10 with detailed rubric feedback"),
+    # v7.0 Tier 1: Code Interpreter, Semantic RAG, Photo OCR, Pomodoro, Data Visualizer
+    "code_execute": (CodeExecuteArgs, run_code_execute, "Execute Python code safely in a sandboxed subprocess and capture stdout"),
+    "code_plot": (CodePlotArgs, run_code_plot, "Generate a PNG plot chart from Python plotting code"),
+    "code_analyze_csv": (CodeAnalyzeCsvArgs, run_code_analyze_csv, "Compute statistics and summary for a CSV file"),
+    "code_math_eval": (CodeMathEvalArgs, run_code_math_eval, "Safely evaluate mathematical expressions"),
+    "semantic_search": (SemanticSearchArgs, run_semantic_search, "Perform local vector semantic search across project chunks"),
+    "embed_document": (EmbedDocumentArgs, run_embed_document, "Embed a document locally with all-MiniLM-L6-v2 into SQLite"),
+    "ocr_image": (OcrImageArgs, run_ocr_image, "Extract text/handwriting from a photo using Apple Vision OCR"),
+    "ocr_to_notes": (OcrToNotesArgs, run_ocr_to_notes, "OCR a photo/handwriting page into a Markdown study note"),
+    "ocr_to_project": (OcrToProjectArgs, run_ocr_to_project, "OCR a photo and ingest its text into a NotebookLM Project"),
+    "pomodoro_start": (PomodoroStartArgs, run_pomodoro_start, "Start a Pomodoro study session with macOS notification"),
+    "pomodoro_stop": (None, run_pomodoro_stop, "Stop the active Pomodoro study session"),
+    "pomodoro_status": (None, run_pomodoro_status, "Check active Pomodoro timer and remaining minutes"),
+    "pomodoro_stats": (PomodoroStatsArgs, run_pomodoro_stats, "Get Pomodoro study hours, topics, and daily streak"),
+    "visualize_data": (VisualizeDataArgs, run_visualize_data, "Create an interactive HTML5/SVG bar, line, pie, scatter, or histogram chart"),
+    "visualize_concept": (VisualizeConceptArgs, run_visualize_concept, "Generate an HTML5/SVG concept infographic"),
+    # v7.0 Tier 2: Mind Map, SRS, Screen Recording, Calendar/Mail, YouTube, Clipboard, Exam Sim
+    "generate_mindmap": (GenerateMindmapArgs, run_generate_mindmap, "Generate an interactive radial HTML5 SVG mind map for a topic"),
+    "srs_add_card": (SrsAddCardArgs, run_srs_add_card, "Add a flashcard into the SM-2 spaced repetition deck"),
+    "srs_review_today": (None, run_srs_review_today, "List spaced repetition flashcards due for review today"),
+    "srs_grade_card": (SrsGradeCardArgs, run_srs_grade_card, "Grade a spaced repetition flashcard (0-5) and schedule next review"),
+    "srs_stats": (None, run_srs_stats, "Show spaced repetition deck statistics and mastery progress"),
+    "screen_record_start": (ScreenRecordStartArgs, run_screen_record_start, "Start screen recording to ~/Documents/AU_Notes/Recordings/"),
+    "screen_record_stop": (None, run_screen_record_stop, "Stop an active screen recording"),
+    "calendar_today": (None, run_calendar_today, "List today's macOS Calendar events"),
+    "calendar_add_event": (CalendarAddEventArgs, run_calendar_add_event, "Create a new macOS Calendar event"),
+    "calendar_schedule_study": (CalendarScheduleStudyArgs, run_calendar_schedule_study, "Schedule a focused study block in macOS Calendar"),
+    "email_draft": (EmailDraftArgs, run_email_draft, "Open a draft email in Apple Mail"),
+    "summarize_youtube": (SummarizeYoutubeArgs, run_summarize_youtube, "Fetch captions and summarize a YouTube video"),
+    "summarize_transcript": (SummarizeTranscriptArgs, run_summarize_transcript, "Summarize lecture or podcast transcript text and extract flashcards"),
+    "clipboard_capture": (None, run_clipboard_capture, "Capture current clipboard text into searchable SQLite history"),
+    "clipboard_history": (ClipboardHistoryArgs, run_clipboard_history, "View recent clipboard entries"),
+    "clipboard_search": (ClipboardSearchArgs, run_clipboard_search, "Search saved clipboard history"),
+    "exam_start": (ExamStartArgs, run_exam_start, "Start a timed mock exam session with MCQ and short-answer questions"),
+    "exam_submit": (ExamSubmitArgs, run_exam_submit, "Submit answers JSON to auto-grade a mock exam"),
+    "exam_history": (ExamHistoryArgs, run_exam_history, "List past mock exam attempts and scores"),
+    # v7.0 Tier 3: Dashboard, Daily Planner, File Organizer, Socratic Tutor, Bilingual Cards, Resume
+    "generate_dashboard": (DashboardArgs, run_generate_dashboard, "Generate interactive HTML5 Study Progress Dashboard from all AU DBs"),
+    "daily_plan": (DailyPlanArgs, run_daily_plan, "Generate an optimized daily study schedule based on exams and SRS"),
+    "add_exam_date": (AddExamDateArgs, run_add_exam_date, "Register an upcoming exam date for priority planning"),
+    "organize_downloads": (OrganizeDownloadsArgs, run_organize_downloads, "Auto-organize ~/Downloads into categorized folders"),
+    "set_organize_rules": (SetOrganizeRulesArgs, run_set_organize_rules, "Configure extension-to-folder file sorting rules JSON"),
+    "socratic_start": (SocraticStartArgs, run_socratic_start, "Start an interactive Socratic tutoring dialogue"),
+    "socratic_answer": (SocraticAnswerArgs, run_socratic_answer, "Submit your answer in a Socratic dialogue and receive guided feedback"),
+    "tutor_bilingual_flashcards": (BilingualFlashcardsArgs, run_tutor_bilingual_flashcards, "Generate bilingual flashcards with pronunciation guides"),
+    "pronounce_text": (PronounceTextArgs, run_pronounce_text, "Pronounce text with a language-matched macOS TTS voice"),
+    "generate_resume": (GenerateResumeArgs, run_generate_resume, "Generate a print-ready HTML/Markdown Resume or CV"),
 }
 
 def get_mcp_tools() -> List[Dict[str, Any]]:
@@ -1573,6 +2276,73 @@ def _execute_legacy_action(action_str: str) -> ToolResult:
     m = re.match(r'generate_audio_lesson\([\'"]?(.*?)[\'"]?\)', action_str, re.IGNORECASE)
     if m:
         return run_generate_audio_lesson(GenerateAudioLessonArgs(topic=m.group(1).strip("'\"")))
+
+    # --- v7.0 Legacy ACTION Tag Dispatchers ---
+    m = re.match(r'code_execute\([\'"]?(.*?)[\'"]?\)', action_str, re.IGNORECASE | re.DOTALL)
+    if m:
+        return run_code_execute(CodeExecuteArgs(code=m.group(1).strip("'\"")))
+
+    m = re.match(r'code_math_eval\([\'"]?(.*?)[\'"]?\)', action_str, re.IGNORECASE)
+    if m:
+        return run_code_math_eval(CodeMathEvalArgs(expression=m.group(1).strip("'\"")))
+
+    m = re.match(r'ocr_image\([\'"]?(.*?)[\'"]?\)', action_str, re.IGNORECASE)
+    if m:
+        return run_ocr_image(OcrImageArgs(path=m.group(1).strip("'\"")))
+
+    m = re.match(r'pomodoro_start\([\'"]?(.*?)[\'"]?,\s*(\d+)\)', action_str, re.IGNORECASE)
+    if m:
+        return run_pomodoro_start(PomodoroStartArgs(topic=m.group(1).strip("'\""), duration_min=int(m.group(2))))
+    m = re.match(r'pomodoro_start\([\'"]?(.*?)[\'"]?\)', action_str, re.IGNORECASE)
+    if m:
+        return run_pomodoro_start(PomodoroStartArgs(topic=m.group(1).strip("'\"") or "Study"))
+    if "pomodoro_stop" in action_str.lower():
+        return run_pomodoro_stop()
+    if "pomodoro_status" in action_str.lower():
+        return run_pomodoro_status()
+    if "pomodoro_stats" in action_str.lower():
+        return run_pomodoro_stats(PomodoroStatsArgs())
+
+    m = re.match(r'generate_mindmap\([\'"]?(.*?)[\'"]?\)', action_str, re.IGNORECASE)
+    if m:
+        return run_generate_mindmap(GenerateMindmapArgs(topic=m.group(1).strip("'\"")))
+
+    if "srs_review_today" in action_str.lower():
+        return run_srs_review_today()
+    if "srs_stats" in action_str.lower():
+        return run_srs_stats()
+
+    if "calendar_today" in action_str.lower():
+        return run_calendar_today()
+
+    m = re.match(r'summarize_youtube\([\'"]?(.*?)[\'"]?\)', action_str, re.IGNORECASE)
+    if m:
+        return run_summarize_youtube(SummarizeYoutubeArgs(url=m.group(1).strip("'\"")))
+
+    if "clipboard_capture" in action_str.lower():
+        return run_clipboard_capture()
+    if "clipboard_history" in action_str.lower():
+        return run_clipboard_history(ClipboardHistoryArgs())
+    m = re.match(r'clipboard_search\([\'"]?(.*?)[\'"]?\)', action_str, re.IGNORECASE)
+    if m:
+        return run_clipboard_search(ClipboardSearchArgs(query=m.group(1).strip("'\"")))
+
+    if "generate_dashboard" in action_str.lower():
+        return run_generate_dashboard(DashboardArgs())
+
+    if "daily_plan" in action_str.lower():
+        return run_daily_plan(DailyPlanArgs())
+
+    if "organize_downloads" in action_str.lower():
+        return run_organize_downloads(OrganizeDownloadsArgs())
+
+    m = re.match(r'socratic_start\([\'"]?(.*?)[\'"]?\)', action_str, re.IGNORECASE)
+    if m:
+        return run_socratic_start(SocraticStartArgs(topic=m.group(1).strip("'\"")))
+
+    m = re.match(r'generate_resume\([\'"]?(.*?)[\'"]?\)', action_str, re.IGNORECASE | re.DOTALL)
+    if m:
+        return run_generate_resume(GenerateResumeArgs(details_or_prompt=m.group(1).strip("'\"")))
 
     # execute_bash("command")
     m = re.match(r'execute_bash\([\'"]?(.*?)[\'"]?\)', action_str, re.IGNORECASE | re.DOTALL)

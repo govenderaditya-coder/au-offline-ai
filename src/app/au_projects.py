@@ -236,6 +236,7 @@ class AUProjectHub:
                     VALUES (?, ?, ?, ?, ?, ?)
                 """, (chunk_id, project_id, source_id, idx, c.get("heading", ""), c.get("content", "")))
                 row_id = cur.lastrowid
+                conn.execute("DELETE FROM fts_chunks WHERE rowid = ?", (row_id,))
                 conn.execute("""
                     INSERT INTO fts_chunks (rowid, content, heading, project_id)
                     VALUES (?, ?, ?, ?)
@@ -243,6 +244,14 @@ class AUProjectHub:
 
             conn.execute("UPDATE projects SET updated_at = ? WHERE id = ?", (now, project_id))
             conn.commit()
+
+        # Index chunks into local semantic vector store (all-MiniLM-L6-v2 offline / TF-IDF fallback)
+        try:
+            from au_embeddings import AUEmbeddingEngine
+            emb = AUEmbeddingEngine()
+            emb.embed_text_content(title or source_id, content, project_id=project_id)
+        except Exception:
+            pass
 
         return source_id
 
@@ -254,54 +263,107 @@ class AUProjectHub:
                 FROM sources WHERE project_id = ?
                 ORDER BY created_at DESC
             """, (project_id,)).fetchall()
-            return [dict(r) for r in rows]
+            out = []
+            for r in rows:
+                d = dict(r)
+                d["word_count"] = d.get("token_count", 0)
+                d["chunks_count"] = 1
+                out.append(d)
+            return out
 
     def delete_source(self, source_id: str) -> bool:
         """Deletes a source and its indexed chunks."""
         with self._get_conn() as conn:
+            conn.execute("DELETE FROM fts_chunks WHERE rowid IN (SELECT rowid FROM source_chunks WHERE source_id = ?)", (source_id,))
             cur = conn.execute("DELETE FROM sources WHERE id = ?", (source_id,))
             conn.execute("DELETE FROM source_chunks WHERE source_id = ?", (source_id,))
             conn.commit()
             return cur.rowcount > 0
 
-    def query_project(self, project_id: str, query: str, limit: int = 5) -> List[Dict[str, Any]]:
-        """Performs full-text search across all sources in a project."""
+    def query_project(self, project_id: str, query: str, limit: int = 5, top_k: Optional[int] = None) -> List[Dict[str, Any]]:
+        """Performs hybrid FTS5 lexical + local semantic vector search across all sources in a project."""
+        if top_k is not None:
+            limit = top_k
+
         clean_q = re.sub(r'[^\w\s]', ' ', query).strip()
         tokens = [t for t in clean_q.split() if len(t) > 2]
-        if not tokens:
-            with self._get_conn() as conn:
-                rows = conn.execute("SELECT * FROM source_chunks WHERE project_id = ? LIMIT ?", (project_id, limit)).fetchall()
-                return [dict(r) for r in rows]
+        lexical_hits: List[Dict[str, Any]] = []
 
-        fts_query = " OR ".join([f'"{t}"*' for t in tokens[:6]])
         with self._get_conn() as conn:
-            try:
-                rows = conn.execute("""
-                    SELECT c.heading, c.content, s.title as source_title, s.file_path, s.url
-                    FROM fts_chunks f
-                    JOIN source_chunks c ON f.rowid = c.rowid
-                    JOIN sources s ON c.source_id = s.id
-                    WHERE fts_chunks MATCH ? AND f.project_id = ?
-                    LIMIT ?
-                """, (fts_query, project_id, limit)).fetchall()
-                if rows:
-                    return [dict(r) for r in rows]
-            except Exception:
-                pass
+            if not tokens:
+                rows = conn.execute(
+                    """
+                    SELECT c.chunk_index, c.heading, c.content, s.title as source_title, s.file_path, s.url
+                    FROM source_chunks c JOIN sources s ON c.source_id = s.id
+                    WHERE c.project_id = ? LIMIT ?
+                    """,
+                    (project_id, limit),
+                ).fetchall()
+                lexical_hits = [dict(r) for r in rows]
+            else:
+                fts_query = " OR ".join([f'"{t}"*' for t in tokens[:6]])
+                try:
+                    rows = conn.execute("""
+                        SELECT c.chunk_index, c.heading, c.content, s.title as source_title, s.file_path, s.url
+                        FROM fts_chunks f
+                        JOIN source_chunks c ON f.rowid = c.rowid
+                        JOIN sources s ON c.source_id = s.id
+                        WHERE fts_chunks MATCH ? AND f.project_id = ?
+                        LIMIT ?
+                    """, (fts_query, project_id, limit)).fetchall()
+                    if rows:
+                        lexical_hits = [dict(r) for r in rows]
+                except Exception:
+                    pass
 
-            # Fallback substring search
-            rows = conn.execute("""
-                SELECT c.heading, c.content, s.title as source_title, s.file_path, s.url
-                FROM source_chunks c
-                JOIN sources s ON c.source_id = s.id
-                WHERE c.project_id = ? AND lower(c.content) LIKE ?
-                LIMIT ?
-            """, (project_id, f"%{tokens[0].lower()}%", limit)).fetchall()
-            return [dict(r) for r in rows]
+                if not lexical_hits:
+                    rows = conn.execute("""
+                        SELECT c.chunk_index, c.heading, c.content, s.title as source_title, s.file_path, s.url
+                        FROM source_chunks c
+                        JOIN sources s ON c.source_id = s.id
+                        WHERE c.project_id = ? AND lower(c.content) LIKE ?
+                        LIMIT ?
+                    """, (project_id, f"%{tokens[0].lower()}%", limit)).fetchall()
+                    lexical_hits = [dict(r) for r in rows]
 
-    def get_project_context(self, project_id: str, query: str) -> str:
+        # Semantic RAG fusion via AUEmbeddingEngine
+        merged: List[Dict[str, Any]] = []
+        seen_texts = set()
+        for idx, h in enumerate(lexical_hits):
+            txt = h.get("content", "")
+            h["text"] = txt
+            h.setdefault("chunk_index", idx)
+            h.setdefault("retrieval", "fts5")
+            seen_texts.add(txt[:160])
+            merged.append(h)
+
+        try:
+            from au_embeddings import AUEmbeddingEngine
+            emb = AUEmbeddingEngine()
+            sem_hits = emb.semantic_search(query, project_id=project_id, top_k=limit)
+            for s_idx, sh in enumerate(sem_hits):
+                if sh.get("similarity", 0.0) <= 0.05:
+                    continue
+                stxt = sh.get("text", "")
+                if stxt[:160] not in seen_texts:
+                    seen_texts.add(stxt[:160])
+                    merged.append({
+                        "chunk_index": s_idx,
+                        "heading": "Semantic Match",
+                        "content": stxt,
+                        "text": stxt,
+                        "source_title": os.path.basename(sh.get("source_id", "Semantic Source")),
+                        "similarity": round(sh.get("similarity", 0.0), 4),
+                        "retrieval": "semantic",
+                    })
+        except Exception:
+            pass
+
+        return merged[:limit]
+
+    def get_project_context(self, project_id: str, query: str, top_k: int = 5) -> str:
         """Formats an evidence injection block grounded in the project's sources."""
-        hits = self.query_project(project_id, query, limit=5)
+        hits = self.query_project(project_id, query, limit=top_k)
         if not hits:
             return ""
 

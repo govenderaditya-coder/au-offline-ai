@@ -644,6 +644,23 @@ class ChatHandler(BaseLayerHandler):
             "- [ACTION: tutor_feynman(\"concept\")]\n"
             "- [ACTION: generate_concept_card(\"concept\")]\n"
             "- [ACTION: generate_audio_lesson(\"topic\")]\n"
+            "- [ACTION: code_execute(\"python_code\")]\n"
+            "- [ACTION: code_math_eval(\"expression\")]\n"
+            "- [ACTION: ocr_image(\"image_path\")]\n"
+            "- [ACTION: pomodoro_start(\"topic\", 25)]\n"
+            "- [ACTION: pomodoro_stats()]\n"
+            "- [ACTION: generate_mindmap(\"topic\")]\n"
+            "- [ACTION: srs_review_today()]\n"
+            "- [ACTION: srs_stats()]\n"
+            "- [ACTION: calendar_today()]\n"
+            "- [ACTION: summarize_youtube(\"url\")]\n"
+            "- [ACTION: clipboard_capture()]\n"
+            "- [ACTION: clipboard_search(\"query\")]\n"
+            "- [ACTION: generate_dashboard()]\n"
+            "- [ACTION: daily_plan()]\n"
+            "- [ACTION: organize_downloads()]\n"
+            "- [ACTION: socratic_start(\"topic\")]\n"
+            "- [ACTION: generate_resume(\"profile details\")]\n"
         )
 
         system_prompt = (

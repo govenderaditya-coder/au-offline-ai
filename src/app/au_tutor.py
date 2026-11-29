@@ -215,6 +215,14 @@ class AUTutorEngine:
     def feynman_explainer(self, concept: str) -> Dict[str, str]:
         return self.feynman_explain(concept)
 
+    def generate_bilingual_flashcards(
+        self, topic: str, source_lang: str = "English", target_lang: str = "Spanish", count: int = 15
+    ) -> Dict[str, Any]:
+        """Generates bilingual flashcards with pronunciation guide using AUMultiLangFlashcards."""
+        from au_multilang_flash import AUMultiLangFlashcards
+        mf = AUMultiLangFlashcards()
+        return mf.generate(topic=topic, source_lang=source_lang, target_lang=target_lang, count=count)
+
     def grade_student_answer(self, question: str, expected_key: str, student_answer: str) -> Dict[str, Any]:
         """Grades a student's answer out of 10 and provides actionable coaching feedback."""
         system_prompt = (
