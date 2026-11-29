@@ -80,7 +80,8 @@ class AUMultiModelEngine:
             "cloud_models": POPULAR_MODELS,
             "local_models": [
                 {"id": "au-assistant:latest", "name": "AU Assistant (M4)", "description": "Primary conversational assistant on Apple Neural Engine"},
-                {"id": "au-notebooklm:latest", "name": "AU Research (M4)", "description": "Project document parsing and long-context synthesis"}
+                {"id": "au-notebooklm:latest", "name": "AU Research (M4)", "description": "Project document parsing and long-context synthesis"},
+                {"id": "au-study:latest", "name": "Study (AU File-First Tutor & Exam Suite)", "description": "Multi-topic file analyzer, exams, flashcards, mind maps, concept studio"}
             ]
         }
 

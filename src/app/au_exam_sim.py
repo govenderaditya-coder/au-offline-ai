@@ -18,11 +18,21 @@ class AUExamSimulator:
 
     def _query_brain(self, prompt, model="au-assistant:latest"):
         import urllib.request, json
+        target_model = model
         try:
-            data = json.dumps({"model": model, "prompt": prompt, "stream": False}).encode()
+            with urllib.request.urlopen("http://localhost:11434/api/ps", timeout=2) as ps:
+                running = [m.get("name", "") for m in json.loads(ps.read().decode()).get("models", [])]
+                for cand in ("au-study:latest", "au-assistant:latest", "au-notebooklm:latest"):
+                    if cand in running:
+                        target_model = cand
+                        break
+        except Exception:
+            pass
+        try:
+            data = json.dumps({"model": target_model, "prompt": prompt, "stream": False}).encode()
             req = urllib.request.Request("http://localhost:11434/api/generate", data=data,
                 headers={"Content-Type": "application/json"})
-            with urllib.request.urlopen(req, timeout=120) as resp:
+            with urllib.request.urlopen(req, timeout=60) as resp:
                 return json.loads(resp.read().decode()).get("response", "")
         except:
             return "Brain unavailable"
@@ -179,12 +189,19 @@ class AUExamSimulator:
             )
         return result
 
-    def _generate_questions(self, topic: str, num_questions: int) -> list[dict]:
+    def _generate_questions(self, topic: str, num_questions: int, context: str = "") -> list[dict]:
         if num_questions <= 0:
             return []
 
+        ctx_block = (
+            f"\nGround the questions directly across ALL sections of this uploaded source material:\n{context[:3200]}\n"
+            if context and context.strip()
+            else ""
+        )
         prompt = (
-            f"Create an exam on the topic: {topic!r} with exactly {num_questions} questions.\n"
+            f"Create an exam on the topic(s): {topic!r} with exactly {num_questions} questions.\n"
+            "Cover multiple concepts evenly (not just a single subtopic).\n"
+            f"{ctx_block}"
             "Mix multiple-choice ('mcq', about 70%) and short-answer ('short_answer', about 30%) questions.\n"
             "Return ONLY a valid JSON array where each element has:\n"
             '- "num": integer starting at 1\n'
@@ -430,7 +447,7 @@ class AUExamSimulator:
             pass
 
     def start_exam(
-        self, topic: str, num_questions: int = 10, time_limit_min: int = 30
+        self, topic: str, num_questions: int = 10, time_limit_min: int = 30, context: str = ""
     ) -> dict:
         """Generate questions, persist a new timed exam session, and return the exam payload."""
         import json
@@ -440,7 +457,7 @@ class AUExamSimulator:
         count = max(1, int(num_questions))
         limit_min = max(1, int(time_limit_min))
 
-        questions = self._generate_questions(clean_topic, count)
+        questions = self._generate_questions(clean_topic, count, context=context)
         exam_id = f"exam_{uuid.uuid4().hex[:12]}"
         started_at = self._now_utc().isoformat()
         total_points = sum(q["points"] for q in questions)

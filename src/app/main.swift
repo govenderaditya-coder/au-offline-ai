@@ -2,7 +2,7 @@ import Cocoa
 import WebKit
 import AVFoundation
 
-class AUApplicationDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDelegate, NSToolbarDelegate {
+class AUApplicationDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigationDelegate, WKUIDelegate, NSToolbarDelegate {
     var window: NSWindow!
     var webView: WKWebView!
     var loadingView: NSView!
@@ -26,6 +26,13 @@ class AUApplicationDelegate: NSObject, NSApplicationDelegate, WKNavigationDelega
     var artifactsWebView: WKWebView?
     var isArtifactsDrawerOpen: Bool = false
     var personaSegmentedControl: NSSegmentedControl?
+
+    // Inbuilt Study & Tools Studio Panel (Runs 100% Inside AU.app)
+    var studioPanel: NSView?
+    var studioWebView: WKWebView?
+    var isStudioOpen: Bool = false
+    var isStudioFullWidth: Bool = false
+    var studioExpandButton: NSButton?
 
     // Hardware Telemetry & Export Engine
     var hardwareStatusLabel: NSTextField?
@@ -55,6 +62,7 @@ class AUApplicationDelegate: NSObject, NSApplicationDelegate, WKNavigationDelega
             defer: false
         )
         window.title = "AU — Offline AI & Personal Assistant"
+        window.delegate = self
         window.center()
         window.minSize = NSSize(width: 850, height: 600)
         window.titlebarAppearsTransparent = false
@@ -83,6 +91,7 @@ class AUApplicationDelegate: NSObject, NSApplicationDelegate, WKNavigationDelega
 
         setupAssistantBanner(in: container, windowSize: windowSize)
         setupArtifactsDrawer(in: container, windowSize: windowSize)
+        setupStudioPanel(in: container, windowSize: windowSize)
 
         // Loading Overlay
         loadingView = NSView(frame: container.bounds)
@@ -239,6 +248,7 @@ class AUApplicationDelegate: NSObject, NSApplicationDelegate, WKNavigationDelega
         let artConfig = WKWebViewConfiguration()
         let artWeb = WKWebView(frame: NSRect(x: 0, y: 0, width: drawerWidth, height: windowSize.height - headerHeight), configuration: artConfig)
         artWeb.autoresizingMask = [.width, .height]
+        artWeb.navigationDelegate = self
         artWeb.setValue(false, forKey: "drawsBackground")
         drawer.addSubview(artWeb)
         self.artifactsWebView = artWeb
@@ -248,6 +258,9 @@ class AUApplicationDelegate: NSObject, NSApplicationDelegate, WKNavigationDelega
 
     @objc func toggleArtifactsDrawer() {
         guard let drawer = artifactsDrawer, let container = window.contentView else { return }
+        if !isArtifactsDrawerOpen && isStudioOpen {
+            closeStudioPanel()
+        }
         isArtifactsDrawerOpen.toggle()
 
         let drawerWidth: CGFloat = 440
@@ -436,8 +449,142 @@ class AUApplicationDelegate: NSObject, NSApplicationDelegate, WKNavigationDelega
         try? process.run()
     }
 
-    // MARK: - v6.0 Superpower Action Handlers
+    // MARK: - Inbuilt In-App Study Studio Panel (No External Tabs or Terminal)
+    func setupStudioPanel(in container: NSView, windowSize: NSSize) {
+        let panelWidth: CGFloat = min(680, windowSize.width * 0.56)
+        let panel = NSView(frame: NSRect(x: windowSize.width - panelWidth, y: 0, width: panelWidth, height: windowSize.height))
+        panel.autoresizingMask = [.minXMargin, .height, .width]
+        panel.wantsLayer = true
+        panel.layer?.backgroundColor = CGColor(red: 0.06, green: 0.08, blue: 0.11, alpha: 1.0)
+        panel.layer?.borderWidth = 1
+        panel.layer?.borderColor = CGColor(red: 0.18, green: 0.24, blue: 0.34, alpha: 0.95)
+        panel.isHidden = true
+        self.studioPanel = panel
 
+        let headerH: CGFloat = 44
+        let header = NSView(frame: NSRect(x: 0, y: windowSize.height - headerH, width: panelWidth, height: headerH))
+        header.autoresizingMask = [.width, .minYMargin]
+        header.wantsLayer = true
+        header.layer?.backgroundColor = CGColor(red: 0.10, green: 0.13, blue: 0.19, alpha: 1.0)
+        panel.addSubview(header)
+
+        let titleLbl = NSTextField(labelWithString: "🎓 AU In-App Study & Tools Studio")
+        titleLbl.font = NSFont.systemFont(ofSize: 13, weight: .bold)
+        titleLbl.textColor = NSColor(red: 0.45, green: 0.72, blue: 1.0, alpha: 1.0)
+        titleLbl.frame = NSRect(x: 14, y: 10, width: 260, height: 22)
+        header.addSubview(titleLbl)
+
+        let homeBtn = NSButton(title: "📚 Study Hub", target: self, action: #selector(studioGoHome))
+        homeBtn.bezelStyle = .rounded
+        homeBtn.frame = NSRect(x: panelWidth - 265, y: 9, width: 100, height: 26)
+        homeBtn.autoresizingMask = [.minXMargin]
+        header.addSubview(homeBtn)
+
+        let expandBtn = NSButton(title: "⬜ Full View", target: self, action: #selector(toggleStudioFullWidth))
+        expandBtn.bezelStyle = .rounded
+        expandBtn.frame = NSRect(x: panelWidth - 160, y: 9, width: 95, height: 26)
+        expandBtn.autoresizingMask = [.minXMargin]
+        self.studioExpandButton = expandBtn
+        header.addSubview(expandBtn)
+
+        let closeBtn = NSButton(title: "✖", target: self, action: #selector(closeStudioPanel))
+        closeBtn.bezelStyle = .rounded
+        closeBtn.frame = NSRect(x: panelWidth - 58, y: 9, width: 44, height: 26)
+        closeBtn.autoresizingMask = [.minXMargin]
+        header.addSubview(closeBtn)
+
+        let stConfig = WKWebViewConfiguration()
+        let stPrefs = WKWebpagePreferences()
+        stPrefs.allowsContentJavaScript = true
+        stConfig.defaultWebpagePreferences = stPrefs
+        stConfig.preferences.setValue(true, forKey: "developerExtrasEnabled")
+
+        let stWeb = WKWebView(frame: NSRect(x: 0, y: 0, width: panelWidth, height: windowSize.height - headerH), configuration: stConfig)
+        stWeb.autoresizingMask = [.width, .height]
+        stWeb.navigationDelegate = self
+        stWeb.uiDelegate = self
+        stWeb.setValue(false, forKey: "drawsBackground")
+        panel.addSubview(stWeb)
+        self.studioWebView = stWeb
+
+        container.addSubview(panel)
+    }
+
+    func ensureStudioServerRunning() {
+        let studioScript = NSString(string: "~/Downloads/offline ai/src/app/au_studio_server.py").expandingTildeInPath
+        let task = Process()
+        task.launchPath = "/bin/bash"
+        task.arguments = ["-c", """
+        if ! lsof -i :8765 &>/dev/null; then
+            nohup "\(auPythonPath)" "\(studioScript)" 8765 > ~/.offline-ai/studio.log 2>&1 &
+            sleep 0.6
+        fi
+        """]
+        try? task.run()
+        task.waitUntilExit()
+    }
+
+    func layoutStudioAndWebView() {
+        guard let container = window?.contentView else { return }
+        let bounds = container.bounds
+        if isStudioOpen, let panel = studioPanel {
+            if isStudioFullWidth {
+                panel.frame = bounds
+                webView.frame = NSRect(x: 0, y: 0, width: 0, height: bounds.height)
+                studioExpandButton?.title = "◧ Split View"
+            } else {
+                let panelWidth = max(560, min(780, bounds.width * 0.56))
+                panel.frame = NSRect(x: bounds.width - panelWidth, y: 0, width: panelWidth, height: bounds.height)
+                webView.frame = NSRect(x: 0, y: 0, width: bounds.width - panelWidth, height: bounds.height)
+                studioExpandButton?.title = "⬜ Full View"
+            }
+            panel.isHidden = false
+        } else {
+            studioPanel?.isHidden = true
+            if !isArtifactsDrawerOpen {
+                webView.frame = bounds
+            }
+        }
+    }
+
+    func openStudioURL(_ urlString: String) {
+        ensureStudioServerRunning()
+        if isArtifactsDrawerOpen {
+            isArtifactsDrawerOpen = false
+            artifactsDrawer?.isHidden = true
+        }
+        isStudioOpen = true
+        layoutStudioAndWebView()
+        if let url = URL(string: urlString) {
+            studioWebView?.load(URLRequest(url: url))
+        }
+        statusDetailLabel?.stringValue = "🎓 Opened inside AU Studio"
+    }
+
+    func openStudioRoute(_ hashOrQuery: String) {
+        let clean = hashOrQuery.hasPrefix("#") || hashOrQuery.hasPrefix("/") || hashOrQuery.hasPrefix("?")
+            ? hashOrQuery
+            : "#\(hashOrQuery)"
+        let urlStr = clean.hasPrefix("/") ? "http://127.0.0.1:8765\(clean)" : "http://127.0.0.1:8765/\(clean)"
+        openStudioURL(urlStr)
+    }
+
+    @objc func closeStudioPanel() {
+        isStudioOpen = false
+        isStudioFullWidth = false
+        layoutStudioAndWebView()
+    }
+
+    @objc func toggleStudioFullWidth() {
+        isStudioFullWidth.toggle()
+        layoutStudioAndWebView()
+    }
+
+    @objc func studioGoHome() {
+        openStudioRoute("#study")
+    }
+
+    // MARK: - v6.0 & v7.0 In-App Action Handlers (Zero External Terminal/Browser Tabs)
     private var auPythonPath: String {
         let uvPy = "/Users/aditya/.local/share/uv/tools/open-webui/bin/python"
         return FileManager.default.fileExists(atPath: uvPy) ? uvPy : "/opt/homebrew/bin/python3"
@@ -445,16 +592,6 @@ class AUApplicationDelegate: NSObject, NSApplicationDelegate, WKNavigationDelega
 
     private var auCLIScriptPath: String {
         return NSString(string: "~/Downloads/offline ai/src/app/au_cli.py").expandingTildeInPath
-    }
-
-    private func runAUCLIInTerminal(_ argsString: String) {
-        let cmd = "\"\(auPythonPath)\" \"\(auCLIScriptPath)\" \(argsString)"
-        let escapedCmd = cmd.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"")
-        let script = "tell application \"Terminal\" to do script \"\(escapedCmd)\""
-        let p = Process()
-        p.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
-        p.arguments = ["-e", script]
-        try? p.run()
     }
 
     private func runAUCLICapture(_ args: [String]) -> String {
@@ -470,372 +607,37 @@ class AUApplicationDelegate: NSObject, NSApplicationDelegate, WKNavigationDelega
         return String(data: data, encoding: .utf8) ?? ""
     }
 
-    @objc func openProjectsManager() {
-        let alert = NSAlert()
-        alert.messageText = "📁 NotebookLM Projects & Unlimited Sources"
-        alert.informativeText = "Manage unlimited files, research papers, Markdown notes, and URLs grounded for local AI synthesis and exam prep."
-        alert.alertStyle = .informational
-        alert.addButton(withTitle: "Open Projects Folder")
-        alert.addButton(withTitle: "List Projects in Terminal")
-        alert.addButton(withTitle: "Ingest New Source...")
-        alert.addButton(withTitle: "Close")
-
-        let resp = alert.runModal()
-        if resp == .alertFirstButtonReturn {
-            let path = NSString(string: "~/.offline-ai/projects").expandingTildeInPath
-            try? FileManager.default.createDirectory(atPath: path, withIntermediateDirectories: true)
-            NSWorkspace.shared.open(URL(fileURLWithPath: path))
-        } else if resp == .alertSecondButtonReturn {
-            runAUCLIInTerminal("--projects")
-        } else if resp == .alertThirdButtonReturn {
-            let panel = NSOpenPanel()
-            panel.canChooseFiles = true
-            panel.canChooseDirectories = false
-            panel.allowsMultipleSelection = true
-            panel.prompt = "Ingest into Project"
-            if panel.runModal() == .OK {
-                for url in panel.urls {
-                    let p = Process()
-                    p.executableURL = URL(fileURLWithPath: auPythonPath)
-                    p.arguments = [auCLIScriptPath, "--project", "General", "--add-source", url.path]
-                    try? p.run()
-                }
-                statusDetailLabel?.stringValue = "Ingested \(panel.urls.count) source(s) into Project Hub"
-            }
-        }
-    }
-
-    @objc func openExamTutor() {
-        let alert = NSAlert()
-        alert.messageText = "🎓 AU Academic Exam Tutor & Coach"
-        alert.informativeText = "Prepare for exams with comprehensive study guides, practice exams with detailed answer keys, Anki flashcards, or Feynman explanations.\n\nEnter your topic or exam subject:"
-        alert.alertStyle = .informational
-        let input = NSTextField(frame: NSRect(x: 0, y: 0, width: 320, height: 24))
-        input.placeholderString = "e.g. Distributed Systems, Quantum Physics, Calculus III"
-        alert.accessoryView = input
-        alert.addButton(withTitle: "📚 Study Guide")
-        alert.addButton(withTitle: "📝 Practice Exam")
-        alert.addButton(withTitle: "📇 Flashcards (Anki)")
-        alert.addButton(withTitle: "🧠 Feynman Explainer")
-        alert.addButton(withTitle: "Cancel")
-
-        let resp = alert.runModal()
-        let topic = input.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !topic.isEmpty else { return }
-
-        var flag = "--study-guide"
-        if resp == .alertSecondButtonReturn { flag = "--quiz" }
-        else if resp == .alertThirdButtonReturn { flag = "--flashcards" }
-        else if resp.rawValue == 1003 { flag = "--feynman" }
-        else if resp.rawValue == 1004 { return }
-
-        runAUCLIInTerminal("\(flag) \"\(topic)\"")
-        statusDetailLabel?.stringValue = "Generating exam tutor materials for: \(topic)..."
-    }
-
-    @objc func openConceptStudio() {
-        let alert = NSAlert()
-        alert.messageText = "💡 AU Concept Media Studio"
-        alert.informativeText = "Generate animated dark-mode HTML5 concept cards or audio explainer lectures (.m4a) to master difficult topics visually and auditorily.\n\nEnter concept name:"
-        alert.alertStyle = .informational
-        let input = NSTextField(frame: NSRect(x: 0, y: 0, width: 320, height: 24))
-        input.placeholderString = "e.g. Backpropagation, Neural Attention, CRDTs"
-        alert.accessoryView = input
-        alert.addButton(withTitle: "🎨 Animated HTML5 Card")
-        alert.addButton(withTitle: "🎙️ Audio Explainer Lecture")
-        alert.addButton(withTitle: "📂 Open Visuals Folder")
-        alert.addButton(withTitle: "Cancel")
-
-        let resp = alert.runModal()
-        if resp == .alertThirdButtonReturn {
-            let path = NSString(string: "~/Documents/AU_Notes/Visuals").expandingTildeInPath
-            try? FileManager.default.createDirectory(atPath: path, withIntermediateDirectories: true)
-            NSWorkspace.shared.open(URL(fileURLWithPath: path))
-            return
-        }
-        let concept = input.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !concept.isEmpty else { return }
-
-        var flag = "--concept"
-        if resp == .alertSecondButtonReturn { flag = "--audio-lesson" }
-        else if resp.rawValue == 1003 { return }
-
-        runAUCLIInTerminal("\(flag) \"\(concept)\"")
-        statusDetailLabel?.stringValue = "Creating concept media for: \(concept)..."
-    }
-
-    @objc func configureOpenRouter() {
-        let alert = NSAlert()
-        alert.messageText = "☁️ OpenRouter Frontier Cloud AI Setup"
-        alert.informativeText = "Access Claude 3.7 Sonnet, DeepSeek R1, GPT-4o, and Gemini 2.0 Flash alongside your 100% offline M4 local models.\n\nEnter your OpenRouter API Key (sk-or-v1-...):"
-        alert.alertStyle = .informational
-        let input = NSSecureTextField(frame: NSRect(x: 0, y: 0, width: 320, height: 24))
-        input.placeholderString = "sk-or-v1-..."
-        alert.accessoryView = input
-        alert.addButton(withTitle: "Save Key")
-        alert.addButton(withTitle: "View Available Models")
-        alert.addButton(withTitle: "Cancel")
-
-        let resp = alert.runModal()
-        if resp == .alertFirstButtonReturn {
-            let key = input.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
-            if !key.isEmpty {
-                let p = Process()
-                p.executableURL = URL(fileURLWithPath: auPythonPath)
-                p.arguments = [auCLIScriptPath, "--set-key", key]
-                try? p.run()
-                statusDetailLabel?.stringValue = "OpenRouter API Key saved successfully"
-            }
-        } else if resp == .alertSecondButtonReturn {
-            runAUCLIInTerminal("--models")
-        }
-    }
+    @objc func openStudyStudio() { openStudioRoute("#study") }
+    @objc func openProjectsManager() { openStudioRoute("#projects") }
+    @objc func openExamTutor() { openStudioRoute("#study") }
+    @objc func openConceptStudio() { openStudioRoute("#concepts") }
+    @objc func configureOpenRouter() { openStudioRoute("#models") }
+    @objc func openStudyDashboard() { openStudioRoute("#dashboard") }
+    @objc func openPomodoroTimer() { openStudioRoute("#pomodoro") }
+    @objc func openMindMapGenerator() { openStudioRoute("#mindmap") }
+    @objc func openExamSimulator() { openStudioRoute("#exam") }
+    @objc func openSocraticTutor() { openStudioRoute("#socratic") }
+    @objc func reviewSrsToday() { openStudioRoute("#srs") }
+    @objc func openBilingualFlashcards() { openStudioRoute("#srs") }
+    @objc func ocrPhotoToNotes() { openStudioRoute("#ocr") }
+    @objc func openDailyPlanner() { openStudioRoute("#planner") }
+    @objc func openCodeInterpreter() { openStudioRoute("#code") }
+    @objc func openDataVisualizer() { openStudioRoute("#visualizer") }
+    @objc func openYoutubeSummarizer() { openStudioRoute("#youtube") }
+    @objc func showCalendarToday() { openStudioRoute("#calendar") }
+    @objc func openClipboardHistory() { openStudioRoute("#clipboard") }
+    @objc func startScreenRecording() { openStudioRoute("#recorder") }
+    @objc func organizeDownloadsFolder() { openStudioRoute("#organizer") }
+    @objc func openResumeBuilder() { openStudioRoute("#resume") }
 
     @objc func triggerComputerControl() {
+        let out = runAUCLICapture(["--cursor"])
         let alert = NSAlert()
         alert.messageText = "🖱️ AU Full Computer GUI Automation"
-        alert.informativeText = "AU has native macOS CoreGraphics automation to click, type, and control applications directly on Apple Silicon.\n\nQuick Commands:\n• au --cursor (Read mouse coordinates)\n• au --click X Y (Click at coordinates)\n• au --type 'Text' (Type text)\n\nDo you want to test cursor coordinate telemetry?"
+        alert.informativeText = "Native macOS CoreGraphics automation is active inside AU.\n\n\(out)\nCLI Shortcuts:\n• tools/au --cursor\n• tools/au --click X Y\n• tools/au --type 'Text'"
         alert.alertStyle = .informational
-        alert.addButton(withTitle: "Show Cursor Pos in Terminal")
-        alert.addButton(withTitle: "Close")
-
-        if alert.runModal() == .alertFirstButtonReturn {
-            runAUCLIInTerminal("--cursor")
-        }
-    }
-
-    // MARK: - v7.0 Study Tools & Productivity Handlers
-    @objc func openStudyDashboard() {
-        statusDetailLabel?.stringValue = "📊 Generating Study Progress Dashboard..."
-        let out = runAUCLICapture(["--dashboard"])
-        statusDetailLabel?.stringValue = out.components(separatedBy: "\n").first ?? "Study Dashboard opened."
-    }
-
-    @objc func openPomodoroTimer() {
-        let alert = NSAlert()
-        alert.messageText = "🍅 AU Pomodoro Study Timer"
-        alert.informativeText = "Enter study topic (default 25-minute focus block with macOS notifications):"
-        alert.alertStyle = .informational
-        let input = NSTextField(frame: NSRect(x: 0, y: 0, width: 320, height: 24))
-        input.placeholderString = "e.g. Linear Algebra, System Design"
-        alert.accessoryView = input
-        alert.addButton(withTitle: "Start 25m Focus")
-        alert.addButton(withTitle: "Stop Timer")
-        alert.addButton(withTitle: "View Stats")
-        alert.addButton(withTitle: "Cancel")
-
-        let resp = alert.runModal()
-        if resp == .alertFirstButtonReturn {
-            let topic = input.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
-            let out = runAUCLICapture(["--pomodoro", topic.isEmpty ? "Study" : topic, "--duration", "25"])
-            statusDetailLabel?.stringValue = out.trimmingCharacters(in: .whitespacesAndNewlines)
-        } else if resp == .alertSecondButtonReturn {
-            let out = runAUCLICapture(["--pomodoro-stop"])
-            statusDetailLabel?.stringValue = out.trimmingCharacters(in: .whitespacesAndNewlines)
-        } else if resp == .alertThirdButtonReturn {
-            runAUCLIInTerminal("--pomodoro-stats")
-        }
-    }
-
-    @objc func openMindMapGenerator() {
-        let alert = NSAlert()
-        alert.messageText = "🗺️ Interactive HTML5 Mind Map Generator"
-        alert.informativeText = "Enter any topic to generate an interactive dark-mode radial SVG mind map:"
-        alert.alertStyle = .informational
-        let input = NSTextField(frame: NSRect(x: 0, y: 0, width: 320, height: 24))
-        input.placeholderString = "e.g. Operating Systems, Machine Learning"
-        alert.accessoryView = input
-        alert.addButton(withTitle: "Generate Mind Map")
-        alert.addButton(withTitle: "Cancel")
-
-        if alert.runModal() == .alertFirstButtonReturn {
-            let topic = input.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !topic.isEmpty else { return }
-            runAUCLIInTerminal("--mindmap \"\(topic)\"")
-            statusDetailLabel?.stringValue = "Generating Mind Map for \(topic)..."
-        }
-    }
-
-    @objc func openExamSimulator() {
-        let alert = NSAlert()
-        alert.messageText = "📝 Timed Mock Exam Simulator"
-        alert.informativeText = "Launch an interactive timed mock exam in Terminal with automatic grading and analytics:"
-        alert.alertStyle = .informational
-        let input = NSTextField(frame: NSRect(x: 0, y: 0, width: 320, height: 24))
-        input.placeholderString = "e.g. Data Structures, Computer Networks"
-        alert.accessoryView = input
-        alert.addButton(withTitle: "Start 10Q Exam (30m)")
-        alert.addButton(withTitle: "Cancel")
-
-        if alert.runModal() == .alertFirstButtonReturn {
-            let topic = input.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !topic.isEmpty else { return }
-            runAUCLIInTerminal("--exam \"\(topic)\" --questions 10 --time 30")
-        }
-    }
-
-    @objc func openSocraticTutor() {
-        let alert = NSAlert()
-        alert.messageText = "🧑‍🏫 Conversational Socratic Tutor"
-        alert.informativeText = "Enter a topic for interactive Socratic coaching (AU asks probing questions and adapts difficulty):"
-        alert.alertStyle = .informational
-        let input = NSTextField(frame: NSRect(x: 0, y: 0, width: 320, height: 24))
-        input.placeholderString = "e.g. Thermodynamics, Bayes Theorem"
-        alert.accessoryView = input
-        alert.addButton(withTitle: "Start Dialogue")
-        alert.addButton(withTitle: "Cancel")
-
-        if alert.runModal() == .alertFirstButtonReturn {
-            let topic = input.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !topic.isEmpty else { return }
-            runAUCLIInTerminal("--socratic \"\(topic)\"")
-        }
-    }
-
-    @objc func reviewSrsToday() {
-        runAUCLIInTerminal("--review-today && \"\(auPythonPath)\" \"\(auCLIScriptPath)\" --srs-stats")
-    }
-
-    @objc func openBilingualFlashcards() {
-        let alert = NSAlert()
-        alert.messageText = "🌍 Multi-Language Flashcards"
-        alert.informativeText = "Enter topic and target language (default Spanish):"
-        alert.alertStyle = .informational
-        let input = NSTextField(frame: NSRect(x: 0, y: 0, width: 320, height: 24))
-        input.placeholderString = "Greetings | Spanish"
-        alert.accessoryView = input
-        alert.addButton(withTitle: "Generate Cards")
-        alert.addButton(withTitle: "Cancel")
-
-        if alert.runModal() == .alertFirstButtonReturn {
-            let raw = input.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !raw.isEmpty else { return }
-            let parts = raw.components(separatedBy: "|")
-            let topic = parts[0].trimmingCharacters(in: .whitespacesAndNewlines)
-            let lang = parts.count > 1 ? parts[1].trimmingCharacters(in: .whitespacesAndNewlines) : "Spanish"
-            runAUCLIInTerminal("--bilingual-flashcards \"\(topic)\" --lang \"\(lang)\"")
-        }
-    }
-
-    @objc func ocrPhotoToNotes() {
-        let panel = NSOpenPanel()
-        panel.canChooseFiles = true
-        panel.canChooseDirectories = false
-        panel.allowsMultipleSelection = false
-        panel.prompt = "OCR Handwriting / Photo"
-        if panel.runModal() == .OK, let url = panel.url {
-            runAUCLIInTerminal("--ocr \"\(url.path)\"")
-        }
-    }
-
-    @objc func openDailyPlanner() {
-        runAUCLIInTerminal("--daily-plan")
-        statusDetailLabel?.stringValue = "📅 Generated daily study schedule"
-    }
-
-    @objc func openCodeInterpreter() {
-        let alert = NSAlert()
-        alert.messageText = "🐍 Sandboxed Python Code Interpreter"
-        alert.informativeText = "Enter Python code or expression to run in AU's sandboxed interpreter:"
-        alert.alertStyle = .informational
-        let input = NSTextField(frame: NSRect(x: 0, y: 0, width: 340, height: 24))
-        input.placeholderString = "import math; print(round(math.sqrt(2)*100, 4))"
-        alert.accessoryView = input
-        alert.addButton(withTitle: "Execute")
-        alert.addButton(withTitle: "Cancel")
-
-        if alert.runModal() == .alertFirstButtonReturn {
-            let code = input.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !code.isEmpty else { return }
-            let out = runAUCLICapture(["--run-code", code])
-            let resAlert = NSAlert()
-            resAlert.messageText = "Code Interpreter Output"
-            resAlert.informativeText = out.isEmpty ? "(No output)" : out
-            resAlert.runModal()
-        }
-    }
-
-    @objc func openDataVisualizer() {
-        let alert = NSAlert()
-        alert.messageText = "📈 Data Visualization Engine"
-        alert.informativeText = "Enter JSON data {\"labels\":[\"A\",\"B\",\"C\"],\"values\":[30,65,90]}:"
-        alert.alertStyle = .informational
-        let input = NSTextField(frame: NSRect(x: 0, y: 0, width: 340, height: 24))
-        input.stringValue = "{\"labels\":[\"Mon\",\"Tue\",\"Wed\",\"Thu\"],\"values\":[2,4,3,5]}"
-        alert.accessoryView = input
-        alert.addButton(withTitle: "Bar Chart")
-        alert.addButton(withTitle: "Line Chart")
-        alert.addButton(withTitle: "Pie Chart")
-        alert.addButton(withTitle: "Cancel")
-
-        let resp = alert.runModal()
-        if resp.rawValue == 1003 { return }
-        var chartType = "bar"
-        if resp == .alertSecondButtonReturn { chartType = "line" }
-        else if resp == .alertThirdButtonReturn { chartType = "pie" }
-        let jsonStr = input.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !jsonStr.isEmpty else { return }
-        let out = runAUCLICapture(["--visualize", chartType, "--data", jsonStr])
-        statusDetailLabel?.stringValue = out.trimmingCharacters(in: .whitespacesAndNewlines)
-        if let pathLine = out.components(separatedBy: ": ").last?.trimmingCharacters(in: .whitespacesAndNewlines),
-           FileManager.default.fileExists(atPath: pathLine) {
-            NSWorkspace.shared.open(URL(fileURLWithPath: pathLine))
-        }
-    }
-
-    @objc func openYoutubeSummarizer() {
-        let alert = NSAlert()
-        alert.messageText = "▶️ YouTube / Lecture Summarizer"
-        alert.informativeText = "Paste YouTube URL to summarize key points & study notes:"
-        alert.alertStyle = .informational
-        let input = NSTextField(frame: NSRect(x: 0, y: 0, width: 340, height: 24))
-        input.placeholderString = "https://www.youtube.com/watch?v=..."
-        alert.accessoryView = input
-        alert.addButton(withTitle: "Summarize")
-        alert.addButton(withTitle: "Cancel")
-
-        if alert.runModal() == .alertFirstButtonReturn {
-            let url = input.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !url.isEmpty else { return }
-            runAUCLIInTerminal("--summarize-yt \"\(url)\"")
-        }
-    }
-
-    @objc func showCalendarToday() {
-        runAUCLIInTerminal("--calendar")
-    }
-
-    @objc func openClipboardHistory() {
-        let _ = runAUCLICapture(["--clipboard-capture"])
-        runAUCLIInTerminal("--clipboard-history")
-    }
-
-    @objc func startScreenRecording() {
-        runAUCLIInTerminal("--record 15")
-        statusDetailLabel?.stringValue = "🎥 Recording screen for 15s to ~/Documents/AU_Notes/Recordings/"
-    }
-
-    @objc func organizeDownloadsFolder() {
-        let out = runAUCLICapture(["--organize-downloads"])
-        statusDetailLabel?.stringValue = out.trimmingCharacters(in: .whitespacesAndNewlines)
-    }
-
-    @objc func openResumeBuilder() {
-        let alert = NSAlert()
-        alert.messageText = "📄 AU Resume / CV Builder"
-        alert.informativeText = "Describe your experience, skills, and education to generate Markdown & HTML resumes:"
-        alert.alertStyle = .informational
-        let input = NSTextField(frame: NSRect(x: 0, y: 0, width: 340, height: 24))
-        input.placeholderString = "CS Senior, Python/Swift/ML, 2 internships..."
-        alert.accessoryView = input
-        alert.addButton(withTitle: "Build Resume")
-        alert.addButton(withTitle: "Cancel")
-
-        if alert.runModal() == .alertFirstButtonReturn {
-            let desc = input.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !desc.isEmpty else { return }
-            runAUCLIInTerminal("--resume \"\(desc)\"")
-        }
+        alert.addButton(withTitle: "OK")
+        alert.runModal()
     }
 
     // MARK: - Voice Settings Dispatcher
@@ -1329,10 +1131,6 @@ class AUApplicationDelegate: NSObject, NSApplicationDelegate, WKNavigationDelega
         return [
             NSToolbarItem.Identifier("VoiceAssistantItem"),
             NSToolbarItem.Identifier("PersonaItem"),
-            NSToolbarItem.Identifier("ProjectsItem"),
-            NSToolbarItem.Identifier("ExamTutorItem"),
-            NSToolbarItem.Identifier("ConceptStudioItem"),
-            NSToolbarItem.Identifier("DashboardItem"),
             NSToolbarItem.Identifier("ArtifactsItem"),
             NSToolbarItem.Identifier("MemoryItem"),
             .flexibleSpace,
@@ -1371,54 +1169,6 @@ class AUApplicationDelegate: NSObject, NSApplicationDelegate, WKNavigationDelega
             selector.selectedSegment = loadPersonaPreference()
             self.personaSegmentedControl = selector
             item.view = selector
-            return item
-        } else if itemIdentifier.rawValue == "ProjectsItem" {
-            let item = NSToolbarItem(itemIdentifier: itemIdentifier)
-            item.label = "Projects & Sources"
-            item.paletteLabel = "Projects & Unlimited Sources"
-            item.toolTip = "NotebookLM-style workspace with unlimited sources (PDFs, notes, URLs) for grounded AI study"
-
-            let btn = NSButton(title: " Projects", target: self, action: #selector(openProjectsManager))
-            btn.bezelStyle = .rounded
-            btn.image = NSImage(systemSymbolName: "folder.badge.gearshape", accessibilityDescription: "Projects")
-            btn.imagePosition = .imageLeading
-            item.view = btn
-            return item
-        } else if itemIdentifier.rawValue == "ExamTutorItem" {
-            let item = NSToolbarItem(itemIdentifier: itemIdentifier)
-            item.label = "Exam Tutor"
-            item.paletteLabel = "Academic Exam Tutor"
-            item.toolTip = "Generate study guides, practice exams with answer keys, and Anki flashcards"
-
-            let btn = NSButton(title: " Exam Tutor", target: self, action: #selector(openExamTutor))
-            btn.bezelStyle = .rounded
-            btn.image = NSImage(systemSymbolName: "graduationcap.fill", accessibilityDescription: "Exam Tutor")
-            btn.imagePosition = .imageLeading
-            item.view = btn
-            return item
-        } else if itemIdentifier.rawValue == "ConceptStudioItem" {
-            let item = NSToolbarItem(itemIdentifier: itemIdentifier)
-            item.label = "Concepts"
-            item.paletteLabel = "Multimodal Concept Studio"
-            item.toolTip = "Generate animated HTML5 concept cards and audio explainer lectures"
-
-            let btn = NSButton(title: " Concepts", target: self, action: #selector(openConceptStudio))
-            btn.bezelStyle = .rounded
-            btn.image = NSImage(systemSymbolName: "sparkles.tv", accessibilityDescription: "Concept Studio")
-            btn.imagePosition = .imageLeading
-            item.view = btn
-            return item
-        } else if itemIdentifier.rawValue == "DashboardItem" {
-            let item = NSToolbarItem(itemIdentifier: itemIdentifier)
-            item.label = "Study Hub"
-            item.paletteLabel = "Study Progress Dashboard"
-            item.toolTip = "Open interactive HTML5 Study Progress Dashboard (hours, scores, SRS mastery, streaks)"
-
-            let btn = NSButton(title: " Study Hub", target: self, action: #selector(openStudyDashboard))
-            btn.bezelStyle = .rounded
-            btn.image = NSImage(systemSymbolName: "chart.bar.xaxis", accessibilityDescription: "Study Dashboard")
-            btn.imagePosition = .imageLeading
-            item.view = btn
             return item
         } else if itemIdentifier.rawValue == "ArtifactsItem" {
             let item = NSToolbarItem(itemIdentifier: itemIdentifier)
@@ -1494,6 +1244,8 @@ class AUApplicationDelegate: NSObject, NSApplicationDelegate, WKNavigationDelega
 
     // MARK: - Backend Verification
     func ensureBackendRunning() {
+        let studioScript = NSString(string: "~/Downloads/offline ai/src/app/au_studio_server.py").expandingTildeInPath
+        let regScript = NSString(string: "~/Downloads/offline ai/src/app/register_study_model.py").expandingTildeInPath
         let task = Process()
         task.launchPath = "/bin/bash"
         task.arguments = ["-c", """
@@ -1503,6 +1255,12 @@ class AUApplicationDelegate: NSObject, NSApplicationDelegate, WKNavigationDelega
         fi
         if ! lsof -i :8080 &>/dev/null; then
             nohup /Users/aditya/.local/bin/open-webui serve > ~/.offline-ai/webui.log 2>&1 &
+        fi
+        if [ -f "\(regScript)" ]; then
+            "\(auPythonPath)" "\(regScript)" >/dev/null 2>&1 || true
+        fi
+        if ! lsof -i :8765 &>/dev/null; then
+            nohup "\(auPythonPath)" "\(studioScript)" 8765 > ~/.offline-ai/studio.log 2>&1 &
         fi
         """]
         try? task.run()
@@ -1569,20 +1327,46 @@ class AUApplicationDelegate: NSObject, NSApplicationDelegate, WKNavigationDelega
         }
     }
 
+    // Handle target="_blank" links cleanly inside AU.app instead of spawning external browser tabs
+    func webView(
+        _ webView: WKWebView,
+        createWebViewWith configuration: WKWebViewConfiguration,
+        for navigationAction: WKNavigationAction,
+        windowFeatures: WKWindowFeatures
+    ) -> WKWebView? {
+        if let url = navigationAction.request.url {
+            let s = url.absoluteString
+            if url.host == "127.0.0.1" && url.port == 8765 {
+                openStudioURL(s)
+                return nil
+            }
+            if url.isFileURL {
+                let encoded = url.path.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? url.path
+                openStudioURL("http://127.0.0.1:8765/viewer?path=\(encoded)")
+                return nil
+            }
+            NSWorkspace.shared.open(url)
+        }
+        return nil
+    }
+
     // MARK: - WKNavigationDelegate
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-        retryTimer?.invalidate()
-        retryTimer = nil
-        NSAnimationContext.runAnimationGroup({ context in
-            context.duration = 0.3
-            self.loadingView.animator().alphaValue = 0.0
-        }, completionHandler: {
-            self.loadingView.isHidden = true
-            self.spinner.stopAnimation(nil)
-        })
+        if webView === self.webView {
+            retryTimer?.invalidate()
+            retryTimer = nil
+            NSAnimationContext.runAnimationGroup({ context in
+                context.duration = 0.3
+                self.loadingView.animator().alphaValue = 0.0
+            }, completionHandler: {
+                self.loadingView.isHidden = true
+                self.spinner.stopAnimation(nil)
+            })
+        }
     }
 
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        if webView !== self.webView { return }
         statusLabel.stringValue = "Connecting to AU brain..."
         loadingView.isHidden = false
         loadingView.alphaValue = 1.0
@@ -1595,13 +1379,26 @@ class AUApplicationDelegate: NSObject, NSApplicationDelegate, WKNavigationDelega
     }
 
     func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
-        if navigationAction.navigationType == .linkActivated,
-           let url = navigationAction.request.url,
-           let host = url.host,
-           host != "127.0.0.1" && host != "localhost" {
-            NSWorkspace.shared.open(url)
-            decisionHandler(.cancel)
-            return
+        if navigationAction.navigationType == .linkActivated, let url = navigationAction.request.url {
+            // Route Study Studio & local AU_Notes files directly inside AU's inbuilt Studio Panel
+            if (url.host == "127.0.0.1" || url.host == "localhost") && url.port == 8765 {
+                if webView !== self.studioWebView {
+                    openStudioURL(url.absoluteString)
+                    decisionHandler(.cancel)
+                    return
+                }
+            }
+            if url.isFileURL && webView !== self.studioWebView {
+                let encoded = url.path.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? url.path
+                openStudioURL("http://127.0.0.1:8765/viewer?path=\(encoded)")
+                decisionHandler(.cancel)
+                return
+            }
+            if let host = url.host, host != "127.0.0.1" && host != "localhost" {
+                NSWorkspace.shared.open(url)
+                decisionHandler(.cancel)
+                return
+            }
         }
         decisionHandler(.allow)
     }
@@ -1612,6 +1409,12 @@ class AUApplicationDelegate: NSObject, NSApplicationDelegate, WKNavigationDelega
 
     @objc func toggleFullScreen() {
         window.toggleFullScreen(nil)
+    }
+
+    func windowDidResize(_ notification: Notification) {
+        if isStudioOpen {
+            layoutStudioAndWebView()
+        }
     }
 
     func setupMenu() {
@@ -1658,28 +1461,29 @@ class AUApplicationDelegate: NSObject, NSApplicationDelegate, WKNavigationDelega
         assistantMenu.addItem(withTitle: "Morning Executive Briefing", action: #selector(showMorningBriefing), keyEquivalent: "B")
         assistantMenu.addItem(withTitle: "View Learned Behavioral Rules", action: #selector(showLearnedRules), keyEquivalent: "L")
         assistantMenu.addItem(NSMenuItem.separator())
-        assistantMenu.addItem(withTitle: "NotebookLM Projects & Sources...", action: #selector(openProjectsManager), keyEquivalent: "p")
-        assistantMenu.addItem(withTitle: "Academic Exam Tutor...", action: #selector(openExamTutor), keyEquivalent: "e")
-        assistantMenu.addItem(withTitle: "Concept Media & Explainer Studio...", action: #selector(openConceptStudio), keyEquivalent: "c")
-        assistantMenu.addItem(withTitle: "OpenRouter Cloud Frontier Models...", action: #selector(configureOpenRouter), keyEquivalent: "")
+        assistantMenu.addItem(withTitle: "Open In-App Study Model Workspace...", action: #selector(openStudyStudio), keyEquivalent: "p")
+        assistantMenu.addItem(withTitle: "AI Models & OpenRouter Settings...", action: #selector(configureOpenRouter), keyEquivalent: "")
         assistantMenu.addItem(withTitle: "Computer GUI Automation (CoreGraphics)...", action: #selector(triggerComputerControl), keyEquivalent: "")
 
-        // Study Tools Menu (v7.0 Exam & Learning Suite)
+        // Study Menu (Dedicated 'Study' Model Suite Inside AU)
         let studyMenuItem = NSMenuItem()
         mainMenu.addItem(studyMenuItem)
-        let studyMenu = NSMenu(title: "Study Tools")
+        let studyMenu = NSMenu(title: "Study")
         studyMenuItem.submenu = studyMenu
+        studyMenu.addItem(withTitle: "📚 Study Model Hub (Upload Any File)...", action: #selector(openStudyStudio), keyEquivalent: "")
+        studyMenu.addItem(withTitle: "📁 Projects & Hybrid Semantic Search...", action: #selector(openProjectsManager), keyEquivalent: "")
+        studyMenu.addItem(NSMenuItem.separator())
         studyMenu.addItem(withTitle: "📊 Study Progress Dashboard", action: #selector(openStudyDashboard), keyEquivalent: "")
         studyMenu.addItem(withTitle: "🍅 Pomodoro Focus Timer...", action: #selector(openPomodoroTimer), keyEquivalent: "")
         studyMenu.addItem(withTitle: "📅 Smart Daily Study Planner", action: #selector(openDailyPlanner), keyEquivalent: "")
         studyMenu.addItem(NSMenuItem.separator())
         studyMenu.addItem(withTitle: "📝 Timed Mock Exam Simulator...", action: #selector(openExamSimulator), keyEquivalent: "")
         studyMenu.addItem(withTitle: "🧑‍🏫 Conversational Socratic Tutor...", action: #selector(openSocraticTutor), keyEquivalent: "")
-        studyMenu.addItem(withTitle: "🗺️ Interactive Mind Map Generator...", action: #selector(openMindMapGenerator), keyEquivalent: "")
+        studyMenu.addItem(withTitle: "🗺️ Interactive Mind Maps...", action: #selector(openMindMapGenerator), keyEquivalent: "")
+        studyMenu.addItem(withTitle: "💡 Concept Cards & Audio Lectures...", action: #selector(openConceptStudio), keyEquivalent: "")
         studyMenu.addItem(NSMenuItem.separator())
-        studyMenu.addItem(withTitle: "🗂️ Review Spaced Repetition Cards Today", action: #selector(reviewSrsToday), keyEquivalent: "")
-        studyMenu.addItem(withTitle: "🌍 Multi-Language Flashcards...", action: #selector(openBilingualFlashcards), keyEquivalent: "")
-        studyMenu.addItem(withTitle: "📸 Handwriting / Photo OCR to Notes...", action: #selector(ocrPhotoToNotes), keyEquivalent: "")
+        studyMenu.addItem(withTitle: "🗂️ SRS & Bilingual Flashcards...", action: #selector(reviewSrsToday), keyEquivalent: "")
+        studyMenu.addItem(withTitle: "📸 Handwriting / Photo OCR to Study...", action: #selector(ocrPhotoToNotes), keyEquivalent: "")
 
         // Productivity Menu (v7.0 Code, Media & Utilities)
         let prodMenuItem = NSMenuItem()

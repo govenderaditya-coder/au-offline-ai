@@ -52,7 +52,9 @@ class AUTutorEngine:
         except Exception as e:
             return f"Brain unavailable: {e}"
 
-    def generate_study_guide(self, topic: str, context: Optional[str] = None) -> Dict[str, Any]:
+    def generate_study_guide(
+        self, topic: str, context: Optional[str] = None, subject: str = "General", depth: str = "comprehensive"
+    ) -> Dict[str, Any]:
         """Generates a deep, high-yield structured exam study guide."""
         system_prompt = (
             "You are AU's Master Exam Coach and Professor. Create an exhaustive, clear, high-yield Study Guide "
@@ -66,9 +68,9 @@ class AUTutorEngine:
             "Use clear Markdown formatting, bold key terms, and KaTeX math/code blocks where appropriate."
         )
 
-        user_prompt = f"Topic to Master: {topic}\n"
+        user_prompt = f"Subject: {subject}\nDepth: {depth}\nTopic(s) to Master: {topic}\n"
         if context:
-            user_prompt += f"\nProject Context / Source Material:\n{context[:3000]}\n"
+            user_prompt += f"\nUploaded File / Project Source Material (Ground answers directly in ALL topics covered below):\n{context[:7500]}\n"
 
         content = self._query_brain(system_prompt, user_prompt)
         safe_name = re.sub(r'[^a-zA-Z0-9_]', '_', topic[:30]).strip("_")
@@ -88,21 +90,21 @@ class AUTutorEngine:
         }
 
     def generate_quiz(self, topic: str, num_questions: int = 5, difficulty: str = "medium", context: Optional[str] = None) -> Dict[str, Any]:
-        return self.generate_practice_exam(topic, num_questions=num_questions, context=context)
+        return self.generate_practice_exam(topic, num_questions=num_questions, context=context, difficulty=difficulty)
 
-    def generate_practice_exam(self, topic: str, num_questions: int = 5, context: Optional[str] = None) -> Dict[str, Any]:
+    def generate_practice_exam(self, topic: str, num_questions: int = 5, context: Optional[str] = None, difficulty: str = "medium") -> Dict[str, Any]:
         """Generates an interactive practice quiz with questions, multiple-choice options, and full answer keys."""
         system_prompt = (
             "You are an expert exam author. Generate a realistic practice exam with multiple-choice and short-answer questions. "
             "Format the response in two clear sections:\n"
             "Section 1: Questions (Numbered with options A, B, C, D)\n"
             "Section 2: Complete Answer Key with Step-by-Step Explanations for why each correct option is right and why the distractors are wrong.\n"
-            "Focus on conceptual understanding and realistic exam difficulty."
+            "Focus on conceptual understanding and realistic exam difficulty across all topics provided."
         )
 
-        user_prompt = f"Topic: {topic}\nNumber of Questions: {num_questions}\n"
+        user_prompt = f"Topic(s): {topic}\nDifficulty: {difficulty}\nNumber of Questions: {num_questions}\n"
         if context:
-            user_prompt += f"Source Context:\n{context[:2500]}\n"
+            user_prompt += f"Uploaded Source Context:\n{context[:7500]}\n"
 
         content = self._query_brain(system_prompt, user_prompt)
         safe_name = re.sub(r'[^a-zA-Z0-9_]', '_', topic[:30]).strip("_")
@@ -132,9 +134,9 @@ class AUTutorEngine:
             "Output ONLY the JSON list."
         )
 
-        user_prompt = f"Topic: {topic}\nCount: {count}\n"
+        user_prompt = f"Topic(s): {topic}\nCount: {count}\n"
         if context:
-            user_prompt += f"Context:\n{context[:2000]}\n"
+            user_prompt += f"Uploaded File / Source Context (cover key concepts across all topics below):\n{context[:6500]}\n"
 
         raw = self._query_brain(system_prompt, user_prompt)
         cards = []
@@ -176,17 +178,20 @@ class AUTutorEngine:
             "cards": cards
         }
 
-    def feynman_explain(self, concept: str) -> Dict[str, str]:
+    def feynman_explain(self, concept: str, context: Optional[str] = None) -> Dict[str, str]:
         """Explains any concept across 3 progressive mastery tiers."""
         system_prompt = (
-            "You are Richard Feynman. Explain the requested concept in three distinct, progressive tiers:\n"
+            "You are Richard Feynman. Explain the requested concept(s) in three distinct, progressive tiers:\n"
             "1. TIER 1 (ELI5 / Child Level): Use a vivid, physical everyday analogy. No jargon.\n"
             "2. TIER 2 (College / Mechanics Level): The actual working model, mechanisms, and cause-and-effect.\n"
             "3. TIER 3 (Exam Mastery / Mathematical/Technical Level): Formulas, rigorous definitions, proofs, and code.\n"
             "Format clearly with Markdown headers."
         )
 
-        content = self._query_brain(system_prompt, f"Concept to explain: {concept}")
+        prompt_body = f"Concept(s) to explain: {concept}"
+        if context:
+            prompt_body += f"\n\nSource Material Context:\n{context[:6000]}"
+        content = self._query_brain(system_prompt, prompt_body)
         if not content or "Brain unavailable" in content:
             content = (
                 f"# 🧠 Feynman Technique Breakdown: {concept}\n\n"
@@ -212,8 +217,8 @@ class AUTutorEngine:
             "title": f"Feynman Explainer: {concept}"
         }
 
-    def feynman_explainer(self, concept: str) -> Dict[str, str]:
-        return self.feynman_explain(concept)
+    def feynman_explainer(self, concept: str, context: Optional[str] = None) -> Dict[str, str]:
+        return self.feynman_explain(concept, context=context)
 
     def generate_bilingual_flashcards(
         self, topic: str, source_lang: str = "English", target_lang: str = "Spanish", count: int = 15
@@ -223,8 +228,12 @@ class AUTutorEngine:
         mf = AUMultiLangFlashcards()
         return mf.generate(topic=topic, source_lang=source_lang, target_lang=target_lang, count=count)
 
-    def grade_student_answer(self, question: str, expected_key: str, student_answer: str) -> Dict[str, Any]:
+    def grade_student_answer(self, question: str, expected_key: str = "", student_answer: str = "", rubric: str = "") -> Dict[str, Any]:
         """Grades a student's answer out of 10 and provides actionable coaching feedback."""
+        # Handle 2-arg call pattern run_tutor_grade_answer(question, student_answer, rubric=...)
+        if student_answer == "" and expected_key:
+            student_answer = expected_key
+            expected_key = rubric or "Evaluate conceptual accuracy and completeness."
         system_prompt = (
             "You are a strict but encouraging university exam grader. Evaluate the student's answer against the expected answer key. "
             "Output JSON:\n"
@@ -240,19 +249,22 @@ class AUTutorEngine:
 
         user_prompt = (
             f"Question: {question}\n\n"
-            f"Expected Answer Key: {expected_key}\n\n"
+            f"Expected Answer Key / Rubric: {expected_key or rubric}\n\n"
             f"Student's Answer: {student_answer}\n"
         )
 
         raw = self._query_brain(system_prompt, user_prompt)
         try:
             clean_json = re.sub(r"```(?:json)?|```", "", raw).strip()
-            return json.loads(clean_json)
+            parsed = json.loads(clean_json)
+            parsed["evaluation"] = f"Score: {parsed.get('score_out_of_10', 'N/A')}/10 ({parsed.get('verdict', 'Graded')})\nStrengths: {parsed.get('strengths', '')}\nMissing: {parsed.get('missing_elements', '')}\nModel Response: {parsed.get('model_exam_response', '')}"
+            return parsed
         except Exception:
             return {
                 "score_out_of_10": 7.0,
                 "verdict": "Partially Correct",
-                "feedback": raw
+                "feedback": raw,
+                "evaluation": raw
             }
 
 if __name__ == "__main__":

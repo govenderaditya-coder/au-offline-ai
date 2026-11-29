@@ -765,6 +765,17 @@ class GenerateResumeArgs(BaseModel):
     details_or_prompt: str = Field(..., min_length=5, description="JSON resume details dict or natural language profile description")
     template: str = Field("professional", description="Template: professional, academic, creative, minimal")
 
+class StudyAnalyzeFileArgs(BaseModel):
+    file_paths: List[str] = Field(..., min_length=1, description="List of file paths (PDF, PPTX, DOCX, Image, CSV, MD/TXT) to parse & extract all topics from")
+    project_id: str = Field("", description="Optional target Project ID or name")
+
+class StudyGenerateFromFileArgs(BaseModel):
+    file_paths: List[str] = Field(default_factory=list, description="Uploaded file paths to analyze & generate study materials from")
+    mode: str = Field("all_pack", description="Generation mode: study_guide, quiz, exam, flashcards, mindmap, concept_card, audio_lesson, feynman, socratic, daily_plan, all_pack")
+    workspace_id: str = Field("", description="Optional existing Study workspace ID")
+    topics: List[str] = Field(default_factory=list, description="Optional specific extracted topics; empty = ALL topics in file")
+    query: str = Field("", description="Optional free-form prompt or instruction")
+
 # --- Runners ---
 
 def run_get_clipboard() -> ToolResult:
@@ -1803,6 +1814,36 @@ def run_generate_resume(args: GenerateResumeArgs) -> ToolResult:
     except Exception as e:
         return ToolResult(success=False, message=f"generate_resume error: {e}")
 
+def run_study_analyze_file(args: StudyAnalyzeFileArgs) -> ToolResult:
+    """Parses uploaded file(s), indexes into Project Hub & semantic DB, and discovers ALL topics automatically."""
+    try:
+        from au_study_engine import AUStudyEngine
+        res = AUStudyEngine().analyze_sources(file_paths=args.file_paths, project_id=args.project_id, use_llm=True)
+        res_clean = {k: v for k, v in res.items() if k != "context_text"}
+        topics_list = ", ".join(res.get("topic_names", []))
+        msg = f"Analyzed {len(res.get('files', []))} file(s) -> Workspace {res.get('workspace_id')} ({res.get('word_count', 0)} words)\nDiscovered Topics ({len(res.get('topic_names', []))}): {topics_list}"
+        return ToolResult(success=True, message=msg, data=res_clean)
+    except Exception as e:
+        return ToolResult(success=False, message=f"study_analyze_file error: {e}")
+
+def run_study_generate_from_file(args: StudyGenerateFromFileArgs) -> ToolResult:
+    """Generates Study Guides, Quizzes, Exams, Flashcards, Mind Maps, Concept Cards, or full packs directly from files."""
+    try:
+        from au_study_engine import AUStudyEngine
+        out = AUStudyEngine().generate(
+            mode=args.mode,
+            workspace_id=args.workspace_id,
+            file_paths=args.file_paths or None,
+            topics=args.topics or None,
+            query=args.query,
+        )
+        res = out.get("result", {})
+        bundle = out.get("bundle", {})
+        msg = f"Study '{args.mode}' generated for {bundle.get('title', 'Study')} across topics: {', '.join(bundle.get('topics', []))}"
+        return ToolResult(success=bool(out.get("success", True)), message=msg, data={"mode": out.get("mode"), "result": res, "topics": bundle.get("topics", [])})
+    except Exception as e:
+        return ToolResult(success=False, message=f"study_generate_from_file error: {e}")
+
 # ==============================================================================
 # Model Context Protocol (MCP) Registry
 # ==============================================================================
@@ -1921,6 +1962,8 @@ TOOL_REGISTRY = {
     "tutor_bilingual_flashcards": (BilingualFlashcardsArgs, run_tutor_bilingual_flashcards, "Generate bilingual flashcards with pronunciation guides"),
     "pronounce_text": (PronounceTextArgs, run_pronounce_text, "Pronounce text with a language-matched macOS TTS voice"),
     "generate_resume": (GenerateResumeArgs, run_generate_resume, "Generate a print-ready HTML/Markdown Resume or CV"),
+    "study_analyze_file": (StudyAnalyzeFileArgs, run_study_analyze_file, "Analyze any uploaded file(s) (PDF/PPTX/DOCX/Image OCR) and extract ALL topics automatically"),
+    "study_generate_from_file": (StudyGenerateFromFileArgs, run_study_generate_from_file, "Generate multi-topic Study Guides, Exams, Flashcards, Mind Maps, or full study packs directly from files"),
 }
 
 def get_mcp_tools() -> List[Dict[str, Any]]:

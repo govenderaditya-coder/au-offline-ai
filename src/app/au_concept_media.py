@@ -68,12 +68,17 @@ class AUConceptMedia:
             user_prompt += f"Context:\n{context[:2000]}\n"
 
         explanation = self._query_brain(system_prompt, user_prompt)
+        import html as _html
+        safe_concept = _html.escape(concept)
+        safe_stage1 = _html.escape(explanation[:1200])
+        safe_stage2 = _html.escape(explanation[1200:2400]) if len(explanation) > 1200 else "Focus on the fundamental rules and mechanisms that govern this concept."
+        safe_stage3 = _html.escape(explanation[2400:]) if len(explanation) > 2400 else "Verify edge cases, common examiner traps, and review problem walkthroughs."
 
         html_content = f"""<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <title>AU Concept Studio — {concept}</title>
+  <title>AU Concept Studio — {safe_concept}</title>
   <style>
     :root {{
       --bg: #0d1117;
@@ -109,7 +114,7 @@ class AUConceptMedia:
   <div class="container">
     <div class="header">
       <span class="badge">AU Concept Studio</span>
-      <h1>{concept}</h1>
+      <h1>{safe_concept}</h1>
       <p class="subtitle">Interactive Multimodal Deep Dive & Mastery Card</p>
     </div>
 
@@ -123,21 +128,21 @@ class AUConceptMedia:
       <div class="slide active" id="slide1">
         <h3>💡 Stage 1: Intuition & Mental Model</h3>
         <div class="content-box">
-{explanation[:1200]}
+{safe_stage1}
         </div>
       </div>
 
       <div class="slide" id="slide2">
         <h3>⚙️ Stage 2: Core Mechanics & Invariants</h3>
         <div class="content-box">
-{explanation[1200:2400] if len(explanation) > 1200 else "Focus on the fundamental rules and mechanisms that govern this concept."}
+{safe_stage2}
         </div>
       </div>
 
       <div class="slide" id="slide3">
         <h3>🎯 Stage 3: Exam Mastery & Edge Cases</h3>
         <div class="content-box">
-{explanation[2400:] if len(explanation) > 2400 else "Verify edge cases, common examiner traps, and review problem walkthroughs."}
+{safe_stage3}
         </div>
       </div>
     </div>
@@ -183,34 +188,40 @@ class AUConceptMedia:
         return self.generate_concept_card_html(concept, context=explanation or None)
 
     def generate_audio_lecture(self, concept: str, script: str = "") -> Dict[str, Any]:
-        return self.generate_audio_lesson(concept)
+        return self.generate_audio_lesson(concept, script=script)
 
-    def generate_audio_lesson(self, concept: str) -> Dict[str, Any]:
+    def generate_audio_lesson(self, concept: str, script: str = "") -> Dict[str, Any]:
         """Generates a concise audio explanation lesson (.m4a) using local speech synthesis."""
         safe_name = re.sub(r'[^a-zA-Z0-9_]', '_', concept[:30]).strip("_")
         timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
         audio_path = os.path.join(AUDIO_DIR, f"Lesson_{safe_name}_{timestamp}.m4a")
 
         script_prompt = (
-            "You are an inspiring, charismatic audio professor. Write a 90-second spoken lecture script explaining the requested concept. "
-            "Start with an attention-grabbing hook, explain the core idea with an analogy, state the key principle to remember for exams, "
+            "You are an inspiring, charismatic audio professor. Write a 90-second spoken lecture script explaining the requested concept(s) or study material. "
+            "Start with an attention-grabbing hook, explain the core ideas with an analogy, state key principles to remember for exams, "
             "and end with an empowering sign-off. Write ONLY the exact words to be spoken aloud, no stage directions or sound effects."
         )
 
-        spoken_script = self._query_brain(script_prompt, f"Concept to explain: {concept}")
+        spoken_script = script.strip() if script and script.strip() else self._query_brain(script_prompt, f"Topic / Material to explain: {concept}")
+        word_count = len(spoken_script.split())
+        est_duration = max(1.0, round(word_count / 2.5, 1))
 
         # Synthesize audio using macOS native 'say' to m4a
         try:
-            subprocess.run(["say", "-v", "Samantha", "-o", audio_path, spoken_script[:2000]], check=True, timeout=30)
+            subprocess.run(["say", "-v", "Samantha", "-o", audio_path, spoken_script[:3000]], check=True, timeout=45)
             return {
+                "title": f"Audio Lecture: {concept}",
                 "concept": concept,
                 "audio_path": audio_path,
+                "duration_sec": est_duration,
                 "script": spoken_script
             }
         except Exception as e:
             return {
+                "title": f"Audio Lecture: {concept}",
                 "concept": concept,
                 "audio_path": None,
+                "duration_sec": 0.0,
                 "error": str(e),
                 "script": spoken_script
             }

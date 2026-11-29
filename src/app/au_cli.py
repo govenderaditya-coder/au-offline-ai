@@ -102,6 +102,8 @@ def main():
     parser.add_argument("--bilingual-flashcards", nargs="?", const="__USE_PROMPT__", default=None, help="Generate bilingual flashcards for topic")
     parser.add_argument("--lang", type=str, default="Spanish", help="Target language for bilingual flashcards")
     parser.add_argument("--resume", nargs="?", const="__USE_PROMPT__", default=None, help="Generate Markdown + HTML Resume/CV")
+    parser.add_argument("--study-file", nargs="+", default=None, metavar="FILE", help="Upload/analyze file(s), auto-extract all topics & generate materials")
+    parser.add_argument("--study-mode", type=str, default="all_pack", help="Study mode for --study-file (topics, study_guide, quiz, exam, flashcards, mindmap, concept_card, audio_lesson, feynman, all_pack)")
 
     args = parser.parse_args()
     orchestrator = AUOrchestrator()
@@ -514,6 +516,16 @@ def main():
             print("❌ Please provide details or prompt: au --resume 'Software Engineer with 2 years experience'", file=sys.stderr)
             return
         res = au_tools.run_generate_resume(au_tools.GenerateResumeArgs(details_or_prompt=profile))
+        print(res.message)
+        return
+
+    if args.study_file:
+        if args.study_mode == "topics":
+            res = au_tools.run_study_analyze_file(au_tools.StudyAnalyzeFileArgs(file_paths=args.study_file, project_id=args.project or ""))
+        else:
+            res = au_tools.run_study_generate_from_file(au_tools.StudyGenerateFromFileArgs(
+                file_paths=args.study_file, mode=args.study_mode, query=user_topic
+            ))
         print(res.message)
         return
 
